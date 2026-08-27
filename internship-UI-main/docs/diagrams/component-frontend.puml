@@ -1,0 +1,57 @@
+@startuml component-frontend
+!include style.puml
+title RR Portal — Frontend Component Diagram
+hide circle
+hide members
+
+class "App.tsx\nsession/role state,\nactivePage router" as App <<entry>>
+class "useAuth()\nverify-on-load,\nlogin, logout" as AuthHook <<lib>>
+class "IconNavigation\nsection rail +\nRolePicker (demo override)" as IconNav <<route>>
+class "DetailSidebar\ndriven by sidebarConfig.\ngetSidebarContent(section, role, rrType)" as Sidebar <<route>>
+class "PageContent\nactivePage →\ncomponent switch" as PageContent <<core>>
+
+class "RRDashboardPage" as Dashboard <<route>>
+class "RRFormPage" as Form <<route>>
+class "RRDocumentFullPage /\nMinorRRPage / BugFixRRPage" as Docs <<route>>
+class "RRApprovalPage / DocumentApprovalPage\n+ ApprovalStatusBar / ApprovalSummaryPanel\n/ ApprovalChatBox" as Approvals <<route>>
+class "FeatureIDPage / UserStoryPage /\nARBNumberPage / UseCaseNumberPage" as Identifiers <<route>>
+class "MyApprovalsPage / SourceApprovalPage /\nImpactApprovalPage / BusinessApprovalPage" as Inbox <<route>>
+class "SuperAdminPage" as AdminPage <<route>>
+class "RRAgentPage\n→ FormAssistantView /\nValidationAssistantView" as AgentPage <<route>>
+
+class "shared/FormPrimitives.tsx\nField, SectionTabs,\nEditableTable, UploadZone, ..." as Shared <<lib>>
+class "hooks/useRRs, useTeams,\nuseTopsInfo, useApprovals" as Hooks <<lib>>
+class "lib/api.ts\napiFetch<T>()" as ApiLib <<lib>>
+class "lib/rrAgentClient.ts\n/agents/chat, /agents/validate" as AgentClient <<lib>>
+
+class "Hono API" as Backend <<external>>
+
+App --> AuthHook
+App --> IconNav
+App --> Sidebar
+App --> PageContent
+
+PageContent --> Dashboard
+PageContent --> Form
+PageContent --> Docs
+PageContent --> Approvals
+PageContent --> Identifiers
+PageContent --> Inbox
+PageContent --> AdminPage
+PageContent --> AgentPage
+
+Form --> Shared
+Docs --> Shared
+
+Dashboard ..> Hooks : React Query
+Form ..> Hooks : React Query
+Approvals ..> Hooks : React Query
+AgentPage ..> Hooks : React Query
+Hooks --> ApiLib
+
+AgentPage ..> AgentClient : direct fetch
+
+ApiLib --> Backend : Bearer token
+AgentClient --> Backend : Bearer token
+
+@enduml

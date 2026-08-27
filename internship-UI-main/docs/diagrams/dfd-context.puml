@@ -1,0 +1,47 @@
+@startuml dfd-context
+!include style.puml
+title RR Portal — Level 0 Context Diagram
+skinparam rectangle {
+  BackgroundColor #90A4AE
+  BorderColor #455A64
+  FontColor White
+}
+skinparam usecase {
+  BackgroundColor #4FC3F7
+  BorderColor #0277BD
+  FontColor #002733
+}
+skinparam nodesep 50
+skinparam ranksep 60
+
+rectangle "Developer /\nPDM" as DevPdm
+rectangle "Privacy / RR Team /\nTOPs / RR Manager" as Reviewer
+rectangle "Admin" as Admin
+rectangle "Unity Catalog\n(external)" as UC
+rectangle "Databricks Model\nServing (external)" as Serving
+
+usecase "0.0\nRR Portal\nSystem" as System
+
+DevPdm -down-> System : RR form data,\nchat messages,\nAI briefs
+System -up-> DevPdm : JWT, RR status,\nAI drafts, notifications
+
+Reviewer -down-> System : approval decisions,\nCR details, validation requests
+System -up-> Reviewer : RR queue, chat,\nAI findings, notifications
+
+Admin -down-> System : bulk overrides
+System -up-> Admin : system-wide dashboard feed
+
+System -down-> UC : grounding queries
+UC -up-> System : matching table names
+
+System -down-> Serving : draft / validation prompts
+Serving -up-> System : LLM completions
+
+note bottom of System
+  Decomposed into two Level 1 diagrams:
+  RR lifecycle & approvals (dfd-rr-lifecycle.png)
+  and chat, deployment & AI assistance
+  (dfd-ai-chat-deployment.png).
+end note
+
+@enduml

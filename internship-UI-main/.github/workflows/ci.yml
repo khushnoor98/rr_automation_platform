@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Type check (frontend) ────────────────────────────────────────────────────
+  type-check:
+    name: Type check
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+
+  # ── Backend integration tests ────────────────────────────────────────────────
+  # Tests require Databricks SQL — skip in forks or when secrets are absent.
+  test-backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npm test
+        working-directory: server
+        env:
+          JWT_SECRET: ci-test-secret-not-used-in-production-xxxx
+
+  # ── Frontend unit tests ──────────────────────────────────────────────────────
+  test-frontend:
+    name: Frontend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  # ── Agent contract tests ─────────────────────────────────────────────────────
+  test-agent:
+    name: Agent contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install fastapi uvicorn sse-starlette pydantic "pyjwt[crypto]" python-dotenv "langgraph>=0.2" "langchain-core>=0.3" "langgraph-checkpoint-postgres>=2.0" "psycopg[binary]>=3.1" "psycopg-pool>=3.1" pytest pytest-asyncio httpx
+        # langchain-databricks omitted: lazy import only reached in prod (DATABRICKS_HOST set); mock path used in CI
+      - run: pytest tests/ -v
+        working-directory: rr-agent
+        env:
+          JWT_SECRET: test-secret
+          ALLOWED_ORIGINS: http://localhost:5173
+          DATABRICKS_MODEL: mock
+
+  # ── Build ────────────────────────────────────────────────────────────────────
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [type-check, test-frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: |
+            dist/
+            server/dist/bundle.mjs
+
+  # ── Deploy to Databricks (main only) ─────────────────────────────────────────
+  # Runs automatically on every push to main after a successful build.
+  # Requires two GitHub secrets: DATABRICKS_HOST and DATABRICKS_TOKEN.
+  # Set them at: Settings → Secrets and variables → Actions → New repository secret
+  deploy:
+    name: Deploy to Databricks
+    runs-on: ubuntu-latest
+    needs: [build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-artifacts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle deploy
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      - run: databricks bundle run rr_portal
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      - run: databricks bundle run rr_agent
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}

@@ -1,0 +1,59 @@
+@startuml dfd-ai-chat-deployment
+!include style.puml
+title RR Portal — Level 1 DFD: Chat, Deployment & AI Assistance
+skinparam rectangle {
+  BackgroundColor #90A4AE
+  BorderColor #455A64
+  FontColor White
+}
+skinparam usecase {
+  BackgroundColor #4FC3F7
+  BorderColor #0277BD
+  FontColor #002733
+}
+skinparam database {
+  BackgroundColor #EF5350
+  BorderColor #B71C1C
+  FontColor White
+}
+skinparam nodesep 50
+skinparam ranksep 55
+
+rectangle "Developer /\nPDM" as DevPdm
+rectangle "Privacy / RR Team /\nTOPs / RR Manager" as Reviewer
+rectangle "Unity Catalog\n(external)" as UC
+rectangle "Databricks Model\nServing (external)" as Serving
+
+usecase "4.0\nManage Chat" as P4
+usecase "5.0\nRecord TOPs\nDeployment" as P5
+usecase "6.0\nDraft via\nAI Agent" as P6
+usecase "7.0\nValidate via\nAI Agent" as P7
+
+database "D4  Chat Messages" as D4
+database "D5  TOPs Deployment Info" as D5
+
+DevPdm -down-> P4 : chat message
+Reviewer -down-> P4 : chat message
+P4 -down-> D4 : append message
+D4 -up-> DevPdm : polled thread (5s)
+D4 -up-> Reviewer : polled thread (5s)
+
+Reviewer -down-> P5 : CR number, executor, window
+P5 -down-> D5 : upsert deployment record
+
+DevPdm -down-> P6 : plain-English brief
+P6 -down-> UC : grounding query\n(table names, duplicates)
+P6 -down-> Serving : draft prompt
+P6 -up-> DevPdm : proposed field values
+
+Reviewer -down-> P7 : filled draft + reviewer role
+P7 -down-> Serving : validation prompt
+P7 -up-> Reviewer : severity-tagged findings
+
+note bottom of P6
+  Processes 6.0 / 7.0 never write to D2–D6 directly — every
+  proposed field value requires explicit human accept back
+  through process 2.0 (see dfd-rr-lifecycle.png). See §9.1.
+end note
+
+@enduml

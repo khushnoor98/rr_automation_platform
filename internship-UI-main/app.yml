@@ -1,0 +1,19 @@
+command:
+  - node
+  - server/dist/bundle.mjs
+env:
+  - name: NODE_ENV
+    value: "production"
+  - name: JWT_SECRET
+    valueFrom: jwt-secret
+  - name: DATABRICKS_TOKEN
+    valueFrom: databricks-token
+  - name: DATABRICKS_SQL_PATH
+    valueFrom: sql-path
+  - name: DATABRICKS_SCHEMA
+    value: "rr_portal"
+  # rr-agent's deployed Databricks App URL. This app's service principal
+  # (app-1z41mf rr-portal) has been granted CAN_USE on rr-agent so its auto-injected
+  # DATABRICKS_CLIENT_ID/SECRET can call it server-to-server.
+  - name: AGENT_APP_URL
+    value: "https://rr-agent-7474658244210367.aws.databricksapps.com"

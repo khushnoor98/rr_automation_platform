@@ -1,0 +1,87 @@
+@startuml architecture
+!include style.puml
+title RR Portal — Architecture Diagram
+hide circle
+hide members
+
+class "SPA\n(React + Vite)" as SPA <<client>>
+
+class "vercel.ts /\nindex.ts" as Entry <<entry>>
+class "app.ts\n(Hono root)" as App <<entry>>
+
+class "AuthRoute" as AuthR <<route>>
+class "RrsRoute" as RrsR <<route>>
+class "ChatRoute" as ChatR <<route>>
+class "TopsRoute" as TopsR <<route>>
+class "TeamsRoute" as TeamsR <<route>>
+class "ArbRoute" as ArbR <<route>>
+class "NotificationsRoute" as NotifR <<route>>
+class "ApprovalsRoute" as ApprovR <<route>>
+class "AgentsRoute\n(reverse proxy)" as AgentsR <<route>>
+
+class "AuthMiddleware\nrequireAuth · requireRole ·\ncanApproveStage" as MW <<middleware>>
+
+class "databricksAuth.ts\ngetAppServiceToken()" as DbxAuth <<lib>>
+class "password.ts\nbcrypt hash/verify" as Pw <<lib>>
+
+class "db/client.ts\nquery()" as DbClient <<db>>
+class "db/ready.ts\ndbReady" as DbReady <<db>>
+
+class "rr-agent\n(FastAPI + LangGraph)" as Agent <<ai>>
+
+class "Databricks SQL\nWarehouse" as SQL <<external>>
+class "Model Serving" as Serving <<external>>
+class "Unity Catalog" as UC <<external>>
+class "Lakebase\n(optional)" as Lakebase <<external>>
+
+SPA --> Entry : REST, Bearer/X-RR-Token JWT
+Entry --> App
+
+App --> AuthR
+App --> RrsR
+App --> ChatR
+App --> TopsR
+App --> TeamsR
+App --> ArbR
+App --> NotifR
+App --> ApprovR
+App --> AgentsR
+
+AuthR ..> MW
+RrsR ..> MW
+ChatR ..> MW
+TopsR ..> MW
+TeamsR ..> MW
+ArbR ..> MW
+NotifR ..> MW
+ApprovR ..> MW
+
+AuthR --> Pw
+AgentsR --> DbxAuth
+AgentsR --> Agent : proxy /agents/*
+
+RrsR --> DbClient
+ChatR --> DbClient
+TopsR --> DbClient
+TeamsR --> DbClient
+ArbR --> DbClient
+NotifR --> DbClient
+ApprovR --> DbClient
+AuthR --> DbClient
+
+DbClient --> DbReady
+DbClient --> SQL : SQL Statements REST API
+
+Agent --> Serving : inference
+Agent --> UC : grounding queries
+Agent ..> Lakebase : checkpointer\n(if DATABASE_URL set)
+
+note bottom of SPA
+  Same **app.ts** Hono instance is deployed
+  twice: as a Vercel serverless Function
+  (**vercel.ts** entry) and as a long-lived
+  Node process on Databricks Apps (**index.ts**).
+  See §6 of SOLUTIONS_DESIGN.md.
+end note
+
+@enduml

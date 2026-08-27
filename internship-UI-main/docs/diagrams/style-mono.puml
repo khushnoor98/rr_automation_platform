@@ -1,0 +1,50 @@
+' Monochrome variant of style.puml for class and sequence diagrams —
+' plain black-on-white UML, matching classic textbook/se-edu notation.
+' (architecture.puml and the dfd-*.puml diagrams keep the colored style.puml.)
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam roundcorner 4
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 60
+skinparam monochrome true
+skinparam ArrowColor #000000
+skinparam ArrowFontColor #000000
+skinparam ArrowFontSize 11
+skinparam ArrowThickness 1.2
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #000000
+  FontColor #000000
+  AttributeFontColor #000000
+  AttributeFontSize 11
+  StereotypeFontColor #000000
+}
+
+skinparam sequence {
+  ActorBackgroundColor White
+  ActorBorderColor #000000
+  ActorFontColor #000000
+  ParticipantBackgroundColor White
+  ParticipantBorderColor #000000
+  ParticipantFontColor #000000
+  LifeLineBackgroundColor White
+  LifeLineBorderColor #000000
+  ArrowColor #000000
+  ArrowFontColor #000000
+  DividerBackgroundColor White
+  DividerBorderColor #000000
+  GroupBackgroundColor White
+  GroupBorderColor #000000
+  GroupFontColor #000000
+  BoxBackgroundColor White
+  BoxBorderColor #000000
+}
+
+skinparam note {
+  BackgroundColor White
+  BorderColor #000000
+  FontColor #000000
+}

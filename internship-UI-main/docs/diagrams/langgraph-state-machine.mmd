@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> ground
+    ground --> draft_all: Unity Catalog grounding + duplicate-RR search
+    draft_all --> review_loop: LLM drafts 5 section cards
+    review_loop --> review_loop: interrupt() — human accept/edit/message, one section at a time
+    review_loop --> compact: message-count threshold exceeded
+    compact --> review_loop: fold older turns into one summary AIMessage
+    review_loop --> approvals_start: all 5 sections accepted
+    approvals_start --> privacy_stage
+    approvals_start --> rr_team_stage
+    approvals_start --> tops_stage
+    privacy_stage --> [*]
+    rr_team_stage --> [*]
+    tops_stage --> [*]

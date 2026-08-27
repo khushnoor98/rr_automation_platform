@@ -1,0 +1,2032 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+\documentclass[
+  9pt,
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\usepackage{setspace}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\newenvironment{Shaded}{}{}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.49,0.56,0.16}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.53,0.00,0.00}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.56,0.13,0.00}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.73,0.13,0.13}{\textit{#1}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.02,0.16,0.49}{#1}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{\textbf{#1}}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.40,0.40,0.40}{#1}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.74,0.48,0.00}{#1}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.73,0.40,0.53}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.10,0.09,0.49}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+\usepackage{newunicodechar}
+\newunicodechar{≥}{\ensuremath{\geq}}
+\newunicodechar{≤}{\ensuremath{\leq}}
+\newunicodechar{↔}{\ensuremath{\leftrightarrow}}
+\newunicodechar{×}{\ensuremath{\times}}
+\newunicodechar{⇒}{\ensuremath{\Rightarrow}}
+\newunicodechar{⋮}{\ensuremath{\vdots}}
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\AtBeginEnvironment{longtable}{\small\setstretch{1.5}} % shrink dense tables so wide cells fit, 1.5 spacing throughout
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={blue},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{AI Agents, Multi-Agent Systems \& Databricks \\ Consolidated Learning Notes}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{center}
+Document type: Personal Learning Notes (Consolidated) \quad
+Classification: Internal / Personal \\
+Status: Consolidates three source note documents as of 2026-07-16
+\end{center}
+
+\clearpage
+
+{
+\setcounter{tocdepth}{2}
+\tableofcontents
+}
+\setstretch{1.5}
+\clearpage
+
+\subsection{Document Control}\label{document-control}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Field
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Value
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Document title & AI Agents, Multi-Agent Systems \& Databricks:
+Consolidated Learning Notes \\
+Document type & Personal learning notes (consolidated) \\
+Classification & Internal / personal \\
+Status & Consolidates three source note documents as of 2026-07-16; not
+re-derived from any live system \\
+Sources & (1) Databricks Academy's \emph{AI Agent Fundamentals} course
+notes, including hands-on workspace exercises; (2) \emph{Designing
+Multi-Agent Systems} reading notes (Ch. 2--5, 9); (3) Jio internship
+\emph{Intro to AI} training notes \\
+Consolidation approach & The three sources cover overlapping ground
+(agent definitions, ReAct, tool calling, memory, MCP, orchestration).
+Each concept is written up \textbf{once}, in whichever source treated it
+most completely, with material from the other sources folded in rather
+than repeated. Source-specific practical material (Databricks hands-on
+steps, the Jio networking aside) is kept separate since it doesn't
+generalize. \\
+Scope note & This is a study aid, not a specification, so it will not
+track a live product or team. Gaps in the underlying source notes
+(skipped subsections, mid-course stopping points) are preserved and
+called out in §21 rather than silently smoothed over. \\
+\end{longtable}
+}
+
+\subsubsection{Revision History}\label{revision-history}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Version
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Date
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Change
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1.0 & 2026-07-16 & Initial consolidation of the three source note
+documents \\
+\end{longtable}
+}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{Table of Contents}\label{table-of-contents}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \hyperref[1-introduction]{Introduction}
+\item
+  \hyperref[2-foundations-the-ai-stack-and-agentic-vs-traditional-ai]{Foundations:
+  The AI Stack and Agentic vs.~Traditional AI}
+\item
+  \hyperref[3-what-is-an-ai-agent]{What Is an AI Agent?}
+\item
+  \hyperref[4-taxonomy-of-agent-designs]{Taxonomy of Agent Designs}
+\item
+  \hyperref[5-reasoning-how-agents-think-before-they-act]{Reasoning: How
+  Agents Think Before They Act}
+\item
+  \hyperref[6-tools--tool-calling]{Tools \& Tool Calling}
+\item
+  \hyperref[7-memory-rag--vector-search]{Memory, RAG \& Vector Search}
+\item
+  \hyperref[8-context-engineering]{Context Engineering}
+\item
+  \hyperref[9-building-an-agent-architecture--execution]{Building an
+  Agent: Architecture \& Execution}
+\item
+  \hyperref[10-multi-agent-system-structures]{Multi-Agent System
+  Structures}
+\item
+  \hyperref[11-orchestration-patterns]{Orchestration Patterns}
+\item
+  \hyperref[12-orchestration-as-an-operational-discipline]{Orchestration
+  as an Operational Discipline}
+\item
+  \hyperref[13-interoperability-protocols]{Interoperability Protocols}
+\item
+  \hyperref[14-ux-design-principles-for-multi-agent-systems]{UX Design
+  Principles for Multi-Agent Systems}
+\item
+  \hyperref[15-frameworks--platforms-landscape]{Frameworks \& Platforms
+  Landscape}
+\item
+  \hyperref[16-databricks-as-an-agentic-data-platform]{Databricks as an
+  Agentic Data Platform}
+\item
+  \hyperref[17-hands-on-reference-databricks-workflow]{Hands-On
+  Reference: Databricks Workflow}
+\item
+  \hyperref[18-hands-on-reference-agent-code-patterns]{Hands-On
+  Reference: Agent Code Patterns}
+\item
+  \hyperref[19-general-software-engineering-principles]{General Software
+  Engineering Principles}
+\item
+  \hyperref[20-adjacent-note-spine-leaf-network-architecture]{Adjacent
+  Note: Spine-Leaf Network Architecture}
+\item
+  \hyperref[21-open-items--where-these-notes-leave-off]{Open Items \&
+  Where These Notes Leave Off}
+\end{enumerate}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{1. Introduction}\label{introduction}
+
+These notes consolidate three separate learning threads (a Databricks
+Academy course on AI agents, a chapter-by-chapter read of
+\emph{Designing Multi-Agent Systems}, and a Jio internship ``Intro to
+AI'' training deck) into a single document. All three cover the same
+core territory (what an agent is, how it reasons, how it uses tools and
+memory, how multiple agents coordinate) from different angles:
+Databricks from a platform/hands-on angle, the book from an
+implementation-pattern angle, and the Jio material from a
+first-principles/PEAS-agent angle. Rather than reproduce three
+overlapping glossaries, each concept below is defined once and annotated
+with the extra nuance each source added.
+
+Two practical, source-specific threads that don't generalize are kept
+separate: Databricks' concrete platform mechanics (catalogs, Delta
+tables, Vector Search UI steps; see §17) and a one-off Jio networking
+aside on spine-leaf architecture (§20). Section 21 lists the points
+where the original notes were explicitly left unfinished, so that gap
+isn't lost in the merge.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{2. Foundations: The AI Stack and Agentic vs.~Traditional
+AI}\label{foundations-the-ai-stack-and-agentic-vs.-traditional-ai}
+
+\subsubsection{2.1 The nesting of terms}\label{the-nesting-of-terms}
+
+Each layer below is a subset of the one above it:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{AI}: the study of agents that perceive their environment and
+  act to maximize their chance of achieving their goals; the broader
+  science of building machines that use computer science and data to
+  solve problems.
+\item
+  \textbf{Machine Learning (ML)}: systems that learn and adapt from
+  experience without being explicitly programmed for each case.
+\item
+  \textbf{Deep Learning (DL)}: an ML technique that layers algorithms
+  and computing units (``neurons'') into artificial neural networks
+  loosely modeled on the brain.
+\item
+  \textbf{Generative AI}: foundation models that create original content
+  and adapt output to user input, e.g.~to give personalized
+  recommendations.
+\end{itemize}
+
+The \textbf{Turing Test} is the classic bar for ``intelligent'': a
+computer deserves the label if it can convince a human interrogator that
+it, too, is human.
+
+\subsubsection{2.2 ANI / AGI / ASI}\label{ani-agi-asi}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Level
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Definition
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+ANI (Artificial Narrow Intelligence) & Designed to perform specific
+tasks \\
+AGI (Artificial General Intelligence) & Behaves in a human-like way
+across \emph{all} tasks \\
+ASI (Artificial Super Intelligence) & Smarter than humans \\
+\end{longtable}
+}
+
+\subsubsection{2.3 Traditional AI vs.~Agentic
+AI}\label{traditional-ai-vs.-agentic-ai}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Traditional AI
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Agentic AI
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Autonomy & Follows rules, no autonomy & Independent goal-setting and
+action \\
+Adaptability & Limited & Learns and adjusts continuously \\
+Initiative & Waits for input & Predicts and acts proactively \\
+Guidance & Requires step-by-step instruction & Self-directed
+execution \\
+\end{longtable}
+}
+
+\textbf{Agentic AI is the framework; AI agents are the building blocks
+inside it.} Agentic AI is the broader strategy of solving problems with
+limited supervision; an AI agent is the specific component that carries
+out tasks within that strategy with a degree of autonomy. When people
+say ``Agentic AI'' they usually mean a \textbf{multi-agent system}:
+several specialized agents collaborating, peer-reviewing each other, and
+executing workflows without constant human hand-holding (§10--§12).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{3. What Is an AI Agent?}\label{what-is-an-ai-agent}
+
+Two framings of the same idea, from the Databricks and Jio material
+respectively, converge on one definition:
+
+\begin{quote}
+An AI agent is an intelligent application that uses an AI model and
+other tools to iteratively plan and execute a sequence of actions to
+complete a complex task, automating work a human previously had to do by
+hand. It does this by prompting an LLM to reason about which data, APIs,
+or other agents are needed to respond effectively to a request.
+\end{quote}
+
+More formally (the classical agent-theory framing): an agent is anything
+that \textbf{perceives} its environment through sensors and
+\textbf{acts} on it through actuators, via an agent function that maps a
+sequence of percepts to an action. A \textbf{percept} is a single
+perceptual input at one instant; a \textbf{performance measure} is the
+criterion for judging how well the agent is doing, and should be defined
+in terms of the goal you actually want achieved in the environment, not
+in terms of how you imagine the agent should behave.
+
+\textbf{Agent ROI} is typically measured in ``\# of human hours saved.''
+
+\subsubsection{3.1 The four capabilities that separate an agent from a
+plain
+model}\label{the-four-capabilities-that-separate-an-agent-from-a-plain-model}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Reason}: synthesize new information via deductive (general to
+  specific, always true), inductive (specific to general, probable), or
+  abductive reasoning (observations to best explanation, plausible),
+  using a generative model or a custom processing function.
+\item
+  \textbf{Act}: take concrete action by executing code, calling an API,
+  or interacting with an external system.
+\item
+  \textbf{Communicate}: understand and produce natural language.
+\item
+  \textbf{Adapt}: change approach based on feedback, changing
+  conditions, or new information.
+\end{enumerate}
+
+An agent is described by five variables: foundation \textbf{model} (m,
+the reasoning engine), \textbf{objective} (o, the goal it's focused on),
+\textbf{environment} (e, the situation it operates in),
+\textbf{perception} (x, input from its surroundings), and
+\textbf{output/action} (y, its response). It runs an iterative
+perception to action loop until the task resolves, enabled by three core
+components (\textbf{model}, \textbf{tools}, and \textbf{memory}),
+covered in §5--§7.
+
+\textbf{Agents vs.~models:} a model excels at text
+processing/analysis/generation from its training data alone; an agent
+can additionally \emph{take actions}, use tools, and adapt behavior
+based on results.
+
+\subsubsection{3.2 Rational agents \& task-environment specification
+(PEAS)}\label{rational-agents-task-environment-specification-peas}
+
+A \textbf{rational agent} strives to take the action expected (not
+guaranteed) to maximize its performance measure, given the evidence in
+its percept sequence and its built-in knowledge. Rational agents are
+\textbf{not omniscient} (they only know what their sensors report) and
+\textbf{not clairvoyant} (they may lack knowledge of how the environment
+evolves), but they do explore, learn, and act autonomously beyond their
+initial programming.
+
+Designing a rational agent starts with specifying its \textbf{task
+environment} using the \textbf{PEAS} framework:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{P}erformance measure: how success is evaluated
+\item
+  \textbf{E}nvironment: everything the agent interacts with
+\item
+  \textbf{A}ctuators: how it acts on the environment
+\item
+  \textbf{S}ensors: how it perceives the environment
+\end{itemize}
+
+\subsubsection{3.3 Where agent components fit in a broader AI
+system}\label{where-agent-components-fit-in-a-broader-ai-system}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{AI systems}: any software using ML models to function.
+\item
+  \textbf{Compound AI systems}: systems that call out to external
+  components (databases, search engines, APIs) for a more reliable,
+  factual output.
+\item
+  \textbf{Agentic AI}: the strategy/environment orchestrating agent
+  workers; usually synonymous with multi-agent systems (§10).
+\item
+  \textbf{AI agents}: the individual workers, each defined by the four
+  capabilities above.
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{4. Taxonomy of Agent
+Designs}\label{taxonomy-of-agent-designs}
+
+Classical agent-theory types and LLM-era execution patterns, in
+increasing order of sophistication:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Type
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+How it decides
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Strengths / limits
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Simple reflex agent} & Maps the current percept directly to an
+action via condition→action rules
+(\texttt{if\ condition\ then\ action}); no notion of goals or
+consequences & Fast, simple; fails on situations it wasn't programmed
+for. E.g. thermostats, traffic lights \\
+\textbf{Model-based reflex agent} & Adds an internal model of the world,
+built from memory + current perception, so it can act sensibly in a
+changing environment (sense → model → decide → act) & Still limited by
+its fixed rule set; no advanced reasoning. E.g. a robot vacuum tracking
+which areas it has already cleaned \\
+\textbf{Problem-solving / goal-based agent} & Adopts a goal, considers
+future actions and their desirability, and finds a \emph{solution} (a
+sequence of actions leading to the goal) across four stages: goal
+definition, planning, action selection, execution & Often relies on
+preprogrammed strategies/decision trees for evaluating goals. E.g.
+robotics, autonomous vehicles \\
+\textbf{Utility-based agent} & Uses a utility function to evaluate and
+pick the action that maximizes overall benefit, balancing competing
+objectives & Effective in dynamic, complex environments; an accurate
+utility function is hard to construct \\
+\textbf{Learning agent} & Adds new experience to an initial knowledge
+base via four parts: \textbf{Learning} element (improves knowledge from
+percepts), \textbf{Critic} (feedback on whether performance meets
+standard), \textbf{Performance} element (selects actions),
+\textbf{Problem generator} (proposes exploratory actions) & Can operate
+in previously-unfamiliar environments \\
+\textbf{ReAct agent} (Reasoning + Acting) & Runs an iterative
+\textbf{thought → action → observation} loop, instructed to ``think out
+loud'' before each action, continuously folding new reasoning back into
+context & Handles complex, multi-step tasks; a form of chain-of-thought
+prompting (§5) applied at the agent-loop level \\
+\textbf{ReWOO agent} (Reasoning WithOut Observation) & Plans upfront
+instead of depending on tool output to plan the next step, via three
+parts: \textbf{Planner} (anticipates next steps from the prompt),
+\textbf{Worker} (collects tool outputs), \textbf{Solver} (pairs the
+original plan with the tool outputs to produce the answer) & Cuts token
+usage and computational cost versus interleaved ReAct, at the cost of
+not being able to replan mid-task \\
+\end{longtable}
+}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{5. Reasoning: How Agents Think Before They
+Act}\label{reasoning-how-agents-think-before-they-act}
+
+\textbf{Prompt engineering} is the practice of designing prompts to get
+the best response from a GenAI model for a given task. In increasing
+sophistication:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Zero-shot prompting}: ask a question, get a response, no
+  examples given.
+\item
+  \textbf{Multi-shot (few-shot) prompting}: zero-shot plus one or more
+  worked examples of question → expected-answer format (``learning by
+  example'').
+\item
+  \textbf{Chain-of-thought (CoT) prompting}: the model reasons step by
+  step, breaking the problem into a coherent sequence of logical steps
+  before answering.
+\item
+  \textbf{ReAct} combines reasoning \emph{and} action. The model
+  alternates between a \textbf{Thought} (reflect on the problem and
+  prior actions), an \textbf{Act} (pick a tool and its input), and an
+  \textbf{Observe} step (evaluate the result and generate the next
+  thought). This is the mechanism behind the ReAct agent type in §4.
+\item
+  \textbf{Plan-and-Solve}: the model generates an explicit plan first,
+  then executes and observes each step. Two roles: a \textbf{Planner}
+  (reflects on the task, produces a step sequence) and an
+  \textbf{Executor} (processes each plan step using tools and
+  observations).
+\item
+  \textbf{Reflexion}: converts a failed attempt into verbal feedback
+  that's stored as episodic memory, so the next attempt can learn from
+  it. Commonly paired with conversation-driven orchestration (§11.2).
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{6. Tools \& Tool Calling}\label{tools-tool-calling}
+
+A \textbf{tool} is a specific function an AI model can invoke to perform
+a task in a single step; the model itself selects the tool's parameters.
+A \textbf{tool calling agent} (a.k.a. ``function calling agent'') is one
+that:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Reasons about which tool(s) to call,
+\item
+  Calls those tools,
+\item
+  Reasons about the tool output and either calls another tool or
+  responds to the user.
+\end{enumerate}
+
+Mechanically, tool calling is an application of \textbf{structured
+output}: the model generates a precisely-formatted request matching a
+predefined tool schema, and the surrounding application does the rest.
+The full request/response cycle has four steps: \textbf{define tools}
+(give the LLM function schemas) → \textbf{tool call} (LLM emits a
+structured request against a schema) → \textbf{tool execution} (the
+application runs the function) → \textbf{tool output} (result is fed
+back to the LLM for integration into the response).
+
+\subsubsection{6.1 Common tool categories}\label{common-tool-categories}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Structured data retrieval tools}: query structured sources
+  like SQL tables.
+\item
+  \textbf{Unstructured data retrieval tools}: query document collections
+  for retrieval-augmented generation (§7).
+\item
+  \textbf{Custom tools}: arbitrary custom code, e.g.~a function that
+  returns today's date.
+\item
+  \textbf{Code interpreter tools}: let the agent run arbitrary code
+  (e.g.~Python).
+\item
+  \textbf{External connection tools}: connect out to external
+  services/APIs to fetch data or perform tasks.
+\end{itemize}
+
+Tools split broadly into \textbf{general-purpose} (broadly applicable
+across tasks) and \textbf{task-specific} (focused on one domain).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{7. Memory, RAG \& Vector
+Search}\label{memory-rag-vector-search}
+
+Memory is what turns a stateless model into something that can hold a
+conversation or learn across sessions.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Short-term memory}: recent conversational context, so
+  responses stay coherent within a session. Fast and immediately
+  available, but ephemeral: it's gone once the conversation ends.
+  Typically an in-memory list or lightweight store.
+\item
+  \textbf{Long-term memory}: persists across sessions, usually via
+  retrieval-augmented generation (RAG) against a knowledge base or
+  vector embeddings.
+\item
+  Memory can be \textbf{application-managed} (the developer decides
+  what's stored/retrieved) or \textbf{agent-managed} (the agent itself
+  decides what to store, when to retrieve, and how to organize it, via
+  explicit tool calls).
+\item
+  More sophisticated variants: \textbf{vector-based semantic memory}
+  (embeddings + similarity search for contextually relevant memories)
+  and \textbf{graph-based knowledge memory} (facts stored as entities
+  and relationships). Selection can be manual or automated
+  (frequency-based heuristics, importance scoring, novelty detection).
+\end{itemize}
+
+\subsubsection{7.1 Retrieval-Augmented Generation
+(RAG)}\label{retrieval-augmented-generation-rag}
+
+RAG retrieves external knowledge at inference time and folds it into the
+prompt just before the model runs, rather than relying solely on what's
+baked into the weights. Three stages:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Indexing}: convert source information into vectors via an
+  encoder.
+\item
+  \textbf{Query}: convert the incoming question into a vector and
+  retrieve the nearest matches.
+\item
+  \textbf{Augmentation}: add the retrieved context to the prompt before
+  the model call.
+\end{enumerate}
+
+Benefits over relying on the model's internal context alone:
+\textbf{scalability} (handles large knowledge volumes efficiently),
+\textbf{relevance} (dynamically retrieves what's pertinent), and
+\textbf{flexibility} (supports multiple data modalities).
+
+Traditional (keyword) search matches exact terms; \textbf{vector search}
+finds semantically similar content: it understands intent, not just
+words. The similarity metric commonly used is \textbf{cosine
+similarity}: the cosine of the angle between two non-zero vectors,
+widely used in text analysis, document comparison, search, and
+recommendation systems (a smaller angular distance ⇒ higher similarity).
+
+\subsubsection{7.2 Vector search, concretely (Databricks
+terms)}\label{vector-search-concretely-databricks-terms}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Vector search endpoint}: the always-on service that hosts the
+  search capability and handles incoming queries; one endpoint can serve
+  multiple indexes.
+\item
+  \textbf{Vector index}: the actual database of embeddings attached to
+  an endpoint. Each row's text is converted to a vector and stored; the
+  index stays in sync with its source table via \textbf{Change Data
+  Feed} (§17); a query finds the closest matching vectors.
+\end{itemize}
+
+The concrete UI steps for standing one of these up are in §17.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{8. Context Engineering}\label{context-engineering}
+
+\emph{``If the LLM is the CPU, then the context window is RAM.''}
+Context engineering is the discipline of managing how context
+accumulates and evolves over an agent's run. External context (retrieved
+documents, tool results) is often more reliable than trying to cram
+everything into a finite context window; the useful things to load are
+the system prompt (role/instructions), message history, past tool calls,
+memory, and user preferences. Context can also be \textbf{injected}
+(pre-populate an agent with prior conversation), used for \textbf{state
+restoration} (reload serialized agent state), or shared across agents
+during \textbf{orchestration} (§11--§12).
+
+\subsubsection{8.1 Context rot and context
+explosion}\label{context-rot-and-context-explosion}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Context rot}: as token count grows, the model's ability to
+  accurately recall information \emph{decreases}; degradation typically
+  starts becoming noticeable around \textasciitilde32K tokens.
+\item
+  \textbf{Context explosion}: context grows rapidly during agent
+  execution as tool results and intermediate reasoning accumulate.
+\end{itemize}
+
+\subsubsection{8.2 Management strategies}\label{management-strategies}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Compaction (active pruning)}: periodically summarize and
+  compress context to reclaim tokens. Too aggressive and you lose
+  critical details; too conservative and you don't reclaim enough.
+\item
+  \textbf{Active memory management}: the agent proactively manages what
+  persists, treating memory as an external system it curates rather than
+  a passive log that just grows.
+\item
+  \textbf{Context isolation} is the \emph{agents-as-tool} pattern: a
+  specialized sub-agent operates in its own context bubble and returns
+  only a condensed summary to the caller.
+\item
+  \textbf{Tool result filtering}: not every tool output needs full
+  representation in context; sometimes an aggregate statistic is enough.
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{9. Building an Agent: Architecture \&
+Execution}\label{building-an-agent-architecture-execution}
+
+An effective agent interface is \textbf{minimal yet complete}. The
+required parameters are identity (\texttt{name}), reasoning engine
+(\texttt{model}), permanent behavior (\texttt{instructions}), available
+actions (\texttt{tools}), and optional past context (\texttt{memory}).
+Optional parameters for more advanced agents: \texttt{temperature}
+(creativity level), \texttt{max\_steps} (tool-use limit),
+\texttt{guardrails} (safety/rules), \texttt{output\_schema} (force
+JSON/structured output).
+
+\subsubsection{9.1 Design principles for agent
+frameworks}\label{design-principles-for-agent-frameworks}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Async-first architecture}: since LLM API calls take time,
+  \texttt{async} lets the program do other work while waiting instead of
+  blocking.
+\item
+  \textbf{Event-based streaming}: gives users real-time progress and
+  gives developers observability data for debugging a stuck tool-call
+  loop.
+\item
+  \textbf{Component serialization}: the ability to save/restore agent
+  state (memory, tool state, workflow progress) as, e.g., JSON.
+\item
+  \textbf{Graceful cancellation}: lets users cancel an in-flight agent
+  task cleanly.
+\item
+  \textbf{Abstract base classes with core behaviors}: a common
+  template/interface that all agent implementations follow, with
+  subclasses filling in specifics.
+\item
+  \textbf{Streaming-first execution}: every agent implementation should
+  support both a collecting mode (\texttt{run}) and a streaming mode
+  (\texttt{run\_stream}), typically via two abstract methods.
+\end{itemize}
+
+\subsubsection{9.2 The agent execution
+loop}\label{the-agent-execution-loop}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Prepare context}: combine the task, instructions, memory, and
+  conversation history.
+\item
+  \textbf{Call model}: send the assembled context to the LLM and get a
+  response.
+\item
+  \textbf{Handle response}: either process a text response, or execute
+  the requested tool call(s).
+\item
+  \textbf{Iterate}: if tools were called, fold the results back into
+  context and repeat from step 2.
+\item
+  \textbf{Return}: produce the final response and update memory if
+  applicable.
+\end{enumerate}
+
+\subsubsection{9.3 Cancellation}\label{cancellation}
+
+A \texttt{cancellation\_token} parameter propagates through the
+execution loop: when \texttt{cancel()} is called, it stops LLM calls
+mid-stream, blocks new tool executions, and raises a clean exit error.
+Can be implemented via polling (works, but suboptimal) or via
+\texttt{AbortController}-style signals (preferred).
+
+\subsubsection{9.4 Structured output}\label{structured-output}
+
+Constrains the model to respond in a specific format (typically JSON),
+enforced via an \texttt{output\_format}/\texttt{output\_schema}
+parameter on the model client, usually implemented with a library like
+Pydantic. This is the same mechanism that underlies tool calling (§6).
+
+\subsubsection{9.5 Middleware}\label{middleware}
+
+Middleware are functions/layers that intercept and process data as it
+flows between the user, the agent, and its tools:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Model call interception}: before
+  \texttt{model\_client.create()} runs, the request passes through the
+  middleware chain.
+\item
+  \textbf{Tool call interception}: before \texttt{tool.execute()} runs,
+  the call passes through the middleware chain.
+\item
+  Each middleware in the chain can inspect the operation, modify
+  inputs/outputs, or short-circuit the chain entirely.
+\end{itemize}
+
+Common applications: \textbf{memory injection} (fetch relevant past
+context via RAG and prepend it before the LLM call), \textbf{guardrails}
+(check input/output for safety, policy violations, hallucination risk),
+\textbf{logging} (record every step for observability), \textbf{retry
+logic} (re-run a failed or low-quality tool call), \textbf{rate limiting
+/ cost control}, and \textbf{audit \& compliance} (mandatory decision
+logging in regulated industries).
+
+For cross-cutting observability specifically, \textbf{OpenTelemetry}
+provides Gen-AI semantic conventions, a standard way to instrument LLM
+calls, tool executions, and agent workflows, so you get token
+consumption, performance, and debugging visibility ``for free'' via
+automatic instrumentation.
+
+A skeleton implementation of these ideas is in §18.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{10. Multi-Agent System
+Structures}\label{multi-agent-system-structures}
+
+A \textbf{single-agent architecture} is one AI system acting
+independently (perception → cognition → action → learning/adaptation),
+commonly used for chatbots and recommenders. Its cognitive layer can be
+rule-based (simple reflex), an ML model, or reinforcement learning.
+Tradeoffs: (+) simplicity, predictability, speed, cost; (−) limited
+scalability, rigidity, narrow applicability.
+
+Within a single-agent system, work can still be layered:
+\textbf{high-level agents} formulate strategy and decompose tasks,
+\textbf{mid-level agents} turn broad goals into specific directives, and
+\textbf{low-level/sub-agents} execute specific directed tasks.
+
+A \textbf{multi-agent system (MAS)} is multiple AI systems interacting,
+collaborating, and coordinating to reach shared goals via orchestration,
+typically reserved for complex tasks needing planning, diverse
+expertise, extensive context, or adaptation. This follows the same
+separation-of-concerns logic as software design (§19): split the problem
+across specialized agents instead of one god-agent. Tradeoffs: (+)
+autonomous, proactive, specialized, adaptable, intuitive; (−) agent
+malfunctions, coordination complexity, unpredictable emergent behavior.
+
+\subsubsection{10.1 Hierarchy shapes}\label{hierarchy-shapes}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Shape
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Description
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Vertical} & Higher-level agents oversee and direct lower-level
+agents (a ``chief programmer'' model). (+) ideal for sequential
+workflows, the leader keeps everyone aligned. (−) leader reliance can
+bottleneck progress, and leader failure is a single point of failure. \\
+\textbf{Horizontal} & No hierarchy; agents operate as peers,
+communicating and coordinating as needed (an ``egoless'' model). (+)
+dynamic problem-solving, parallelism. (−) coordination overhead, slower
+decisions. \\
+\textbf{Hybrid} & Combines vertical and horizontal elements to use the
+strengths of each in complex environments. \\
+\textbf{Holonic} & An entity that cannot function without its
+constituent parts (recursive composition of agents-within-agents). \\
+\textbf{Coalition} & Agents temporarily unite to boost
+utility/performance, then disband once the shared goal is met. \\
+\textbf{Teams} & Agents cooperate on an ongoing basis and depend on one
+another, usually more hierarchical than a coalition. \\
+\end{longtable}
+}
+
+Two concrete architecture write-ups worth calling out directly:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Vertical architecture}: a leader agent oversees subtasks and
+  decisions through a centralized communication channel, with agents
+  reporting back to the leader; typically used for workflow automation.
+\item
+  \textbf{Horizontal architecture}: a peer-collaboration model where
+  agents work as decentralized equals, typically used for brainstorming
+  and open-ended problem solving.
+\end{itemize}
+
+\subsubsection{10.2 Collaboration
+strategies}\label{collaboration-strategies}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Rule-based}: interactions tightly governed by fixed rules.
+  Best for highly structured, consistency-critical tasks; limits
+  adaptability/scalability.
+\item
+  \textbf{Role-based}: agents given specific functions, giving good
+  separation of concerns (cohesive, low coupling); can be inflexible and
+  hard to integrate.
+\item
+  \textbf{Model-based}: agents build internal models to plan their
+  actions collaboratively. Very flexible, but high complexity and
+  compute cost.
+\end{itemize}
+
+\subsubsection{10.3 Emergent MAS
+behaviours}\label{emergent-mas-behaviours}
+
+Borrowed from swarm/flocking theory: \textbf{separation} (avoid
+colliding with nearby agents), \textbf{alignment} (match the
+velocity/pace of nearby agents), \textbf{cohesion} (stay close to other
+agents). \textbf{Swarming} is the emergent self-organization and
+aggregation of decentralized agents, useful because it lets a human
+operator manage a swarm at lower computational cost and with more
+reliability than micromanaging each agent.
+
+MAS as a whole exhibits a \textbf{jagged frontier of reliability}: it
+can handle sophisticated tasks while sometimes failing at seemingly
+trivial ones, which is precisely why trust/transparency UX matters
+(§14).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{11. Orchestration Patterns}\label{orchestration-patterns}
+
+\textbf{Orchestration patterns} describe \emph{how} multiple agents'
+execution is sequenced. They split into two families.
+
+\subsubsection{11.1 Workflow patterns (developer defines the execution
+path
+explicitly)}\label{workflow-patterns-developer-defines-the-execution-path-explicitly}
+
+Built from \textbf{nodes} (a computational unit with defined inputs,
+optionally its own internal state, communicating via output and/or
+shared state) and \textbf{edges} (connections defining control flow
+between nodes).
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Pattern
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Shape
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Sequential} & \texttt{A\ →\ B\ →\ C} & Each node's output feeds
+the next. Good for debugging and predictable cost; unchecked errors can
+propagate down the chain. \\
+\textbf{Conditional} & \texttt{X\ ?\ B\ :\ C} & Logic-based edges pick
+the next node. High flexibility; watch for edge cases the conditions
+don't cover. \\
+\textbf{Parallel} & \texttt{A\ →\ B\ \&\ C\ \&\ D\ →\ E} & Concurrent
+execution of independent tasks as a DAG, with a fan-out phase (split
+work) and a fan-in phase (combine results). Faster; watch for race
+conditions on shared resources and fan-in coordination overhead. \\
+\end{longtable}
+}
+
+\subsubsection{11.2 Autonomous patterns (the AI model drives
+orchestration at
+runtime)}\label{autonomous-patterns-the-ai-model-drives-orchestration-at-runtime}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Pattern
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Shape
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Plan-based orchestration} & A single ``project manager'' agent
+(Planner) assigns Steps A/B/C to Agents 1/2/3 & Orchestrator holds the
+explicit task plan, dependencies, and state; it sees all context while
+sub-agents see only what's relevant; work assignment is explicit and
+centralized. Maps onto the \emph{vertical} hierarchy shape (§10.1). \\
+\textbf{Handoff pattern} &
+\texttt{A\ -\/-{[}handoff{]}-\/-\textgreater{}\ B\ -\/-{[}delegates{]}-\/-\textgreater{}\ C}
+& Agents operate with only local knowledge of their peers, achieving
+coordination through peer-to-peer delegation; decisions and state are
+passed explicitly at each handoff. \\
+\textbf{Conversation-driven (group chat)} & All agents append to one
+shared conversation & Turn-taking (the mechanism for sequencing
+contributions) needs minimal orchestration logic; performance improves
+automatically as the underlying models get better. Token usage grows
+linearly with conversation length, risking context-window overflow (§8).
+Two sub-variants: \textbf{round-robin} (agents take turns in a fixed,
+repeating order until a termination condition is met) and
+\textbf{AI-driven} (an LLM picks who goes next based on conversation
+context). Both naturally support \textbf{ReAct} (§5) and
+\textbf{Reflexion} loops. \\
+\end{longtable}
+}
+
+A second, complementary catalog of named patterns (from a systems-design
+lens rather than a graph-implementation lens) maps directly onto the
+above:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Named pattern
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Use when
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Maps to
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Multi-agent sequential pattern & Fixed sequence of operations, output of
+one feeds the next & Sequential workflow \\
+Multi-agent parallel pattern & Independent tasks executed simultaneously
+& Parallel workflow \\
+Multi-agent iterative refinement pattern & Open-ended task needing
+progressive improvement over multiple passes & Conversation-driven +
+Reflexion \\
+Single-agent pattern using external tools & Simplest dynamic case: one
+agent, tool calling, no multi-agent coordination needed & n/a \\
+Multi-agent coordinator pattern & Dynamic routing to specialized
+sub-agents; high latency, high cost & Plan-based orchestration \\
+Multi-agent hierarchical task decomposition pattern & Complex task
+needing multi-level model orchestration & Vertical hierarchy \\
+Multi-agent swarm pattern & Needs collaborative debate and iterative
+refinement across specialized agents & Conversation-driven,
+horizontal \\
+Multi-agent loop pattern & Needs monitoring/polling until an exit
+condition is met & ReAct-style iteration \\
+Multi-agent review-and-critique pattern & Each task requires a
+validation step before completion & Reflexion \\
+\end{longtable}
+}
+
+\subsubsection{11.3 Selecting a pattern}\label{selecting-a-pattern}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Signal
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Favors
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Well-defined, repeatable process & Workflow patterns \\
+Dynamic, exploratory task & Autonomous / conversation-driven patterns \\
+Complex planning required & Plan-based orchestration \\
+Domain expertise required & Handoff patterns \\
+High predictability required & Workflow patterns \\
+High autonomy required & AI-driven conversation \\
+Resource-constrained & Handoff patterns (minimal coordination
+overhead) \\
+Scalability a concern & Parallel workflows / handoff patterns \\
+Limited developer resources & Workflow patterns \\
+Need to prototype fast & Conversation-driven patterns \\
+Human oversight required & Any pattern, plus human delegation (below) \\
+\end{longtable}
+}
+
+\subsubsection{11.4 Task management}\label{task-management}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Termination patterns} (prevent infinite loops / runaway cost):
+  \textbf{budget-based} (time, cost, or iteration limits),
+  \textbf{semantic} (LLM reasoning detects task completion),
+  \textbf{external signals} (human intervention or an API-triggered
+  stop).
+\item
+  \textbf{Human delegation patterns}: \textbf{LLM-based} (the agent
+  itself reasons about when to escalate) or \textbf{rule-based}
+  (explicit code triggers, e.g.~auto-escalate any financial transaction
+  over \$10,000).
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{12. Orchestration as an Operational
+Discipline}\label{orchestration-as-an-operational-discipline}
+
+Where §11 is about \emph{what pattern connects the agents}, this section
+is about \emph{how orchestration is run and governed} end-to-end.
+
+\textbf{Agent orchestration} is the process of coordinating multiple
+specialized agents within one system to efficiently hit a shared
+objective: a network of task-specific agents automating a complex
+workflow together, functioning like a digital symphony where the
+orchestrator synchronizes each specialist. It optimizes workflows,
+reduces errors, and improves interoperability.
+
+\subsubsection{12.1 Orchestration types}\label{orchestration-types}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Type
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Description
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Centralized & A single orchestrator agent acts as the ``brain'' \\
+Decentralized & Agents make independent decisions or reach consensus as
+a group \\
+Hierarchical & Higher-level orchestrator agents oversee and manage
+lower-level agents \\
+Federated & Agents work together without fully sharing data or ceding
+control of their own systems \\
+\end{longtable}
+}
+
+\subsubsection{12.2 Orchestration steps}\label{orchestration-steps}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Assessment and planning \emph{(human-driven)}
+\item
+  Selection of specialized agents \emph{(human-driven)}
+\item
+  Orchestration framework implementation \emph{(human-driven)}
+\item
+  Agent selection and assignment \emph{(orchestrator-driven)}
+\item
+  Workflow coordination and execution \emph{(orchestrator-driven)}
+\item
+  Data sharing and context management \emph{(orchestrator-driven)}
+\item
+  Continuous optimization and learning \emph{(orchestrator +
+  human-driven)}
+\end{enumerate}
+
+\subsubsection{12.3 Agent Control Plane}\label{agent-control-plane}
+
+The system that deploys, operates, monitors, and governs agents across
+an organization; it is the operational counterpart to the orchestration
+patterns in §11. It introduces shared standards, coordination, and
+oversight, with key capabilities spanning access control, an agent/tool
+registry, execution + lifecycle management, policy enforcement, request
+routing, state management, and telemetry.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{13. Interoperability
+Protocols}\label{interoperability-protocols}
+
+Where §12's Control Plane governs an organization's \emph{own} fleet of
+agents, these protocols standardize how agents talk to each other and to
+tools \emph{across} organizational/framework boundaries.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Model Context Protocol (MCP)}: introduced by Anthropic.
+  Standardizes how context, tools, and data are structured and passed
+  into a model during a single interaction (i.e., it governs how one
+  model processes one specific request), by converting everything into
+  JSON-RPC format. MCP is a standardized integration layer for agents
+  accessing tools; it \textbf{complements} agent orchestration
+  frameworks rather than replacing them: it does not decide \emph{when}
+  a tool is called or \emph{why}, only \emph{how} the call is
+  structured.
+
+  \begin{itemize}
+  \tightlist
+  \item
+    \textbf{MCP host}: the AI application that receives the user's
+    request and seeks context via MCP (e.g.~Claude Desktop).
+  \item
+    \textbf{MCP client}: converts the user's request into the structured
+    format the protocol expects.
+  \item
+    \textbf{MCP server}: supplies context to the LLM by turning the
+    request into concrete server-side actions.
+  \end{itemize}
+\item
+  \textbf{Agent Communication Protocol (ACP)}: standardizes how agents
+  \emph{operate and communicate with one another}, using REST over
+  standard HTTP conventions, which makes it straightforward to slot into
+  production systems.
+\item
+  \textbf{Agent2Agent (A2A)}: a client-server model with a three-step
+  workflow: discovery, authentication, communication.
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{14. UX Design Principles for Multi-Agent
+Systems}\label{ux-design-principles-for-multi-agent-systems}
+
+MAS represents a shift from \emph{interface} design to
+\textbf{delegation} design, built on three properties: \textbf{autonomy}
+(deciding its own actions), \textbf{consequences} (real-world impact of
+its decisions), and \textbf{duration} (long-running coordination across
+systems). Four design principles follow, each with a lighter-weight
+strategy for end users and a deeper one for developers/power users:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Principle
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+End-user strategies
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Developer / power-user strategies
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Interruptability}: let users pause, resume, or cancel agent
+actions & Simple start/stop controls, smart resume, gentle interruption,
+save progress & Granular agent control, coordination-state management,
+pattern switching, conflict-resolution intervention \\
+\textbf{Capability discovery}: help users understand what the agents can
+actually do & Capability presets (concrete examples of tasks the system
+handles well), guided task suggestions, progressive disclosure of
+advanced features, success-probability indicators & Multi-agent
+architecture transparency, tool/capability mapping (docs), explicit
+capability boundaries (when human intervention is needed) \\
+\textbf{Observability \& provenance}: let users trace what an agent did
+and why & Real-time activity streaming, simple progress narratives,
+outcome attribution, trust/confidence indicators & Detailed coordination
+visualization, attribution debugging, conflict-resolution logs,
+multi-agent activity traces \\
+\textbf{Cost-aware delegation}: communicate the cost of agent actions
+and let users opt in/out & Simple cost communication, a three-tier
+approval system by cost, one-click settings, impact previews & Detailed
+cost models, custom threshold configuration, delegation-pattern
+controls \\
+\end{longtable}
+}
+
+This ties directly back to the \textbf{jagged frontier of reliability}
+noted in §10.3: because MAS can nail a hard task and flub an easy one,
+these UX principles exist specifically to build calibrated trust rather
+than blind trust.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{15. Frameworks \& Platforms
+Landscape}\label{frameworks-platforms-landscape}
+
+\subsubsection{15.1 LangChain
+vs.~LangGraph}\label{langchain-vs.-langgraph}
+
+\textbf{LangChain} is a Python framework for building LLM-powered
+applications: it integrates LLMs (e.g.~OpenAI's GPT family), builds
+\textbf{chains} (sequences of prompt → reasoning → output operations),
+manages memory across turns, and connects to external tools (APIs,
+databases, retrievers).
+
+\textbf{LangGraph} is a companion framework for building more complex,
+\emph{non-linear} workflows as explicit graphs: it defines a
+\textbf{node} per logical step (classify, generate, refine, \ldots),
+handles stateful data flow across the graph, and lets you visualize the
+whole workflow.
+
+Advantages of building on LangChain + LangGraph together:
+\textbf{persistent memory} within a session, \textbf{modular design}
+(each logical step is its own node), \textbf{visual workflows} (easy to
+debug via the graph diagram), \textbf{extensibility} (add nodes for
+APIs/retrieval/decisioning later), \textbf{natural conversation} (uses
+history for coherent dialogue), and \textbf{no knowledge base required}
+to get started (pure LLM reasoning + prompt context).
+
+\subsubsection{15.2 Other frameworks, platforms \&
+protocols}\label{other-frameworks-platforms-protocols}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Name
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Category
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AutoGen & Framework & Open-source, Microsoft-maintained, built for
+scalable multi-agent systems \\
+BabyAGI & Framework & Experimental open-source agentic framework (Yohei
+Nakajima) \\
+ChatDev & Framework & Simulates a virtual software company with agents
+in distinct organizational roles; a testbed for studying collective
+intelligence \\
+CrewAI & Framework & Python-based, open-source, optimized for
+multi-agent workflows; works with any open-source LLM or API \\
+LangFlow & Framework & Low-code/no-code, drag-and-drop GUI built on top
+of the LangChain ecosystem \\
+MetaGPT & Framework & Each agent acts as an ``employee'' following a
+strictly specialized workflow \\
+AutoGPT & Platform & Open-source, originally built to plug OpenAI's GPT
+models into agentic workflows \\
+BeeAI & Platform & First open-source platform built on ACP (§13);
+enables cross-framework agent communication \\
+IBM watsonx Orchestrate & Framework + platform & Framework-agnostic
+end-to-end platform for building, deploying, and coordinating agents
+enterprise-wide; ships prebuilt agents for common workplace tasks \\
+\end{longtable}
+}
+
+Databricks' own agent surface (Databricks Assistant, customer-support
+agent, sales agent, all backed by \textbf{Mosaic AI}) is covered in §16
+alongside the rest of the platform, rather than duplicated in this
+table.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{16. Databricks as an Agentic Data
+Platform}\label{databricks-as-an-agentic-data-platform}
+
+\subsubsection{16.1 The problem Databricks positions itself
+against}\label{the-problem-databricks-positions-itself-against}
+
+Companies want AI-driven transformation to improve the business and
+customer experience, but most AI projects never reach production,
+largely because the underlying data estate is fragmented: a complexity
+nightmare of duplicative platforms, high cost, and proprietary formats,
+where it's hard to maintain a single source of truth for the business
+and for compliance.
+
+\subsubsection{16.2 Data warehouses vs.~data lakes
+vs.~lakehouses}\label{data-warehouses-vs.-data-lakes-vs.-lakehouses}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Data warehouse
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Data lake
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lakehouse
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+What it is & Structured repository aggregating multiple sources into one
+organized store & Semi-structured repository for vast amounts of raw
+data in its original format & Built on a data lake, but layers in the
+data-management structures of a warehouse \\
+Strength & Single source of truth for BI/analytics; data is cleaned,
+transformed, integrated for querying & Cheap storage of any data type;
+raw + structured data side by side & Stores any data type together on
+cheap, open, cloud storage (no vendor lock-in) \\
+Weakness & No support for unstructured data; poor fit for data
+science/AI; expensive to scale; often closed/proprietary formats & Data
+is often unvalidated and dirty, unusable for BI as-is; complex to set
+up; a warehouse is \emph{still} needed alongside it, and syncing between
+the two causes duplication and fragmented governance & n/a \\
+\end{longtable}
+}
+
+A well-architected lakehouse is the foundation for a \textbf{data
+intelligence platform}, and should provide operational excellence,
+security, reliability, performance efficiency, and cost optimization;
+Databricks adds data governance plus interoperability/usability on top
+of that baseline.
+
+\subsubsection{16.3 Data Intelligence \&
+governance}\label{data-intelligence-governance}
+
+\textbf{Data Intelligence} is the use of AI systems (both generative and
+traditional) to learn, understand, and reason over an organization's
+data, learning from every data signal (queries, dashboards,
+documentation, catalogs, etc.) to enable custom AI applications.
+Databricks frames its value proposition as \emph{unified data
+architecture and governance} + \emph{AI tuned to your business}.
+
+\textbf{Governance} spans data cataloging, classification, entitlement
+auditing, discovery, sharing, lineage, security, and quality.
+\textbf{Unity Catalog} is Databricks' unification layer for all of this:
+a single Catalog Explorer for capability and governance across every
+asset. It sits at the top of a three-level hierarchy: \textbf{catalog}
+(top-level container) → schema → table/volume, and can auto-generate
+column and schema descriptions to improve discoverability and semantic
+understanding (good for documentation quality).
+
+\subsubsection{16.4 Databricks architecture
+pipeline}\label{databricks-architecture-pipeline}
+
+\texttt{Data\ sources\ →\ ingest\ →\ transform\ →\ query\ →\ visualise\ →\ serve\ →\ external\ apps}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Ingestion}: importing, processing, and storing data from
+  various sources.
+\item
+  \textbf{Transformation}: converting raw data into usable datasets via
+  deduplication, refining, and integration.
+\item
+  \textbf{Querying}: defining a query against a source to extract
+  insight.
+\item
+  \textbf{Visualization}: helping users understand complex insights
+  visually.
+\item
+  \textbf{Serving}: making data accessible to applications/users,
+  typically via APIs or endpoints.
+\item
+  \textbf{Storage}: sits underneath all of this, primarily on cloud
+  object storage (AWS, Azure, GCP).
+\end{itemize}
+
+\subsubsection{16.5 Databricks products}\label{databricks-products}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Product
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+What it does
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Lakeflow} & Umbrella for \textbf{Connect} (securely ingest data
+into Databricks), \textbf{DLT} (Delta Live Tables, apply modern
+data-engineering practice through a single API), \textbf{Jobs} (unified
+orchestration for AI/data workloads, with fast production-issue
+fixes) \\
+\textbf{Mosaic AI} & Deploys and manages ML models \\
+\textbf{Databricks SQL} & AI-powered data-warehouse capabilities \\
+\textbf{AI/BI} & Deep, natural-language-driven understanding of an
+organization's data, integrated with other BI tooling; includes
+\textbf{Dashboard} (build visuals from natural language) and
+\textbf{Genie} (natural-language Q\&A over data) \\
+\textbf{Databricks Compute} & Serverless, hands-off, auto-optimized
+compute managed by Databricks \\
+\textbf{Databricks Workspace} & The shared space for all of the above
+work \\
+\end{longtable}
+}
+
+\subsubsection{16.6 Databricks \& AI agents
+specifically}\label{databricks-ai-agents-specifically}
+
+Databricks' agent-facing products are \textbf{Databricks Assistant}, a
+\textbf{customer-support agent}, and a \textbf{sales agent}, all built
+on \textbf{Mosaic AI}, which is purpose-built to make creating and using
+LLMs easy. This is the platform-specific instance of the general agent
+concepts in §3--§9; the concepts transfer, and Databricks just supplies
+the model-serving, grounding (via Unity Catalog), and vector-search
+infrastructure to run them on (§16.3, §17).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{17. Hands-On Reference: Databricks
+Workflow}\label{hands-on-reference-databricks-workflow}
+
+Practical steps from the course's guided workspace exercise.
+
+\subsubsection{17.1 Workspace objects}\label{workspace-objects}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Workspace → Create → Folder}: group related files together
+  (supports breadcrumb navigation and drag-and-drop reorganization).
+\item
+  \textbf{Workspace → Create → File}: creates a Python/Markdown file.
+\item
+  \textbf{Workspace → Create → Notebook}: supports mixed code + text
+  cells.
+\end{itemize}
+
+Before running anything: click the \textbf{environment} button in the
+right sidebar, confirm the base environment is \textbf{standard v4/v5},
+and apply.
+
+\subsubsection{17.2 Catalog, schema, volume
+setup}\label{catalog-schema-volume-setup}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Set python variables for catalog, schema, and volume names (change, if desired)}
+\NormalTok{catalog\_name }\OperatorTok{=} \StringTok{"dbacademy"}
+\NormalTok{schema\_name }\OperatorTok{=} \StringTok{"get\_started\_agents"}
+\NormalTok{volume\_name }\OperatorTok{=} \StringTok{"customer\_service"}
+
+\CommentTok{\# Create the catalog, schema, and volume if they don\textquotesingle{}t exist already}
+\NormalTok{spark.sql(}\SpecialStringTok{f"CREATE CATALOG IF NOT EXISTS }\SpecialCharTok{\{}\NormalTok{catalog\_name}\SpecialCharTok{\}}\SpecialStringTok{"}\NormalTok{)}
+\NormalTok{spark.sql(}\SpecialStringTok{f"CREATE SCHEMA IF NOT EXISTS }\SpecialCharTok{\{}\NormalTok{catalog\_name}\SpecialCharTok{\}}\SpecialStringTok{.}\SpecialCharTok{\{}\NormalTok{schema\_name}\SpecialCharTok{\}}\SpecialStringTok{"}\NormalTok{)}
+\NormalTok{spark.sql(}\SpecialStringTok{f"CREATE VOLUME IF NOT EXISTS }\SpecialCharTok{\{}\NormalTok{catalog\_name}\SpecialCharTok{\}}\SpecialStringTok{.}\SpecialCharTok{\{}\NormalTok{schema\_name}\SpecialCharTok{\}}\SpecialStringTok{.}\SpecialCharTok{\{}\NormalTok{volume\_name}\SpecialCharTok{\}}\SpecialStringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+To get source files into a volume from the workspace: \textbf{⋮ near the
+data files → Download as → Zip source}, then \textbf{Catalog → volume →
+Upload to this volume}, and drop in the extracted folder.
+
+\subsubsection{17.3 Loading data into Delta
+tables}\label{loading-data-into-delta-tables}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{def}\NormalTok{ create\_table(file\_name):}
+\NormalTok{    volume\_file\_path }\OperatorTok{=} \SpecialStringTok{f"/Volumes/}\SpecialCharTok{\{}\NormalTok{catalog\_name}\SpecialCharTok{\}}\SpecialStringTok{/}\SpecialCharTok{\{}\NormalTok{schema\_name}\SpecialCharTok{\}}\SpecialStringTok{/}\SpecialCharTok{\{}\NormalTok{volume\_name}\SpecialCharTok{\}}\SpecialStringTok{/..."}
+\NormalTok{    df }\OperatorTok{=}\NormalTok{ (}
+\NormalTok{        spark.read.}\BuiltInTok{format}\NormalTok{(}\StringTok{"csv"}\NormalTok{)}
+\NormalTok{        .option(}\StringTok{"header"}\NormalTok{, }\StringTok{"true"}\NormalTok{)        }\CommentTok{\# First row = column names}
+\NormalTok{        .option(}\StringTok{"inferSchema"}\NormalTok{, }\StringTok{"true"}\NormalTok{)   }\CommentTok{\# Auto{-}detect data types}
+\NormalTok{        .option(}\StringTok{"multiLine"}\NormalTok{, }\StringTok{"true"}\NormalTok{)     }\CommentTok{\# Handle text fields with newlines}
+\NormalTok{        .option(}\StringTok{"escape"}\NormalTok{, }\StringTok{\textquotesingle{}"\textquotesingle{}}\NormalTok{)           }\CommentTok{\# Handle quotes inside quoted fields}
+\NormalTok{        .load(volume\_file\_path)}
+\NormalTok{        .write.mode(}\StringTok{"overwrite"}\NormalTok{).}\BuiltInTok{format}\NormalTok{(}\StringTok{"delta"}\NormalTok{).saveAsTable(table\_name)}
+\NormalTok{    )}
+\end{Highlighting}
+\end{Shaded}
+
+Reads a CSV from a Databricks Volume and saves it as a Delta table in
+Unity Catalog.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{df }\OperatorTok{=}\NormalTok{ (}
+\NormalTok{    spark.read.}\BuiltInTok{format}\NormalTok{(}\StringTok{"delta"}\NormalTok{)}
+\NormalTok{    .load(volume\_file\_path)             }\CommentTok{\# Already a Delta file (not CSV)}
+\NormalTok{    .write.mode(}\StringTok{"overwrite"}\NormalTok{).}\BuiltInTok{format}\NormalTok{(}\StringTok{"delta"}\NormalTok{).saveAsTable(table\_name)}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+Loads a pre-built Delta file directly (no CSV parsing needed).
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{ALTER} \KeywordTok{TABLE} \OperatorTok{..}\NormalTok{. }\KeywordTok{SET}\NormalTok{ TBLPROPERTIES (delta.enableChangeDataFeed }\OperatorTok{=} \KeywordTok{true}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+Turns on \textbf{Change Data Feed}, which tracks row-level
+inserts/updates/deletes, required for Databricks Vector Search to keep
+its index in sync when the underlying table changes (§7.2).
+
+\subsubsection{17.4 Standing up Vector
+Search}\label{standing-up-vector-search}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Right-click \textbf{Compute} in the left nav → \textbf{Open Link in
+  New Tab}.
+\item
+  Click \textbf{Vector Search} in the top tab list → \textbf{Create
+  endpoint} → name it (e.g.~\texttt{vs\_endpoint\_1}) →
+  \textbf{Confirm}.
+\item
+  \textbf{Create index} on the endpoint → select the source table
+  (e.g.~\texttt{dbacademy.get\_started\_agents.product\_docs\_indexed})
+  → \textbf{Next}.
+\item
+  Name the index (e.g.~\texttt{product\_docs\_index}); select the
+  \textbf{primary key} column (e.g.~\texttt{product\_id}); leave
+  ``Column to sync'' blank to index every column.
+\item
+  Under \textbf{Embeddings}, choose \textbf{Use existing embedding
+  column}; set the embedding vector column
+  (e.g.~\texttt{\_\_db\_indexed\_doc\_vector}) and embedding dimension
+  (e.g.~\texttt{1024}); pick the vector search endpoint from step 2;
+  ensure sync mode is \textbf{Triggered}; \textbf{Create}.
+\end{enumerate}
+
+\subsubsection{17.5 AI Playground \&
+evaluation}\label{ai-playground-evaluation}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Playground} → select a model → \textbf{Add tools} → \textbf{UC
+  function} → select the coded functions → type a prompt under ``start
+  typing'' → \textbf{Get code} → \textbf{Get agent notebook} to export a
+  working starting point.
+\item
+  Agent quality can be evaluated using \textbf{MLflow's predefined LLM
+  scorers}.
+\end{itemize}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{18. Hands-On Reference: Agent Code
+Patterns}\label{hands-on-reference-agent-code-patterns}
+
+\subsubsection{18.1 An abstract base agent
+class}\label{an-abstract-base-agent-class}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{class}\NormalTok{ BaseAgent(ABC):  }\CommentTok{\# abstract base class defining the core agent interface}
+    \KeywordTok{def} \FunctionTok{\_\_init\_\_}\NormalTok{(}
+        \VariableTok{self}\NormalTok{,}
+\NormalTok{        name: }\BuiltInTok{str}\NormalTok{,}
+\NormalTok{        instructions: }\BuiltInTok{str}\NormalTok{,}
+\NormalTok{        model\_client: }\StringTok{\textquotesingle{}BaseChatCompletionClient\textquotesingle{}}\NormalTok{,}
+\NormalTok{        tools: Optional[List] }\OperatorTok{=} \VariableTok{None}\NormalTok{,}
+\NormalTok{        memory: Optional[}\StringTok{\textquotesingle{}BaseMemory\textquotesingle{}}\NormalTok{] }\OperatorTok{=} \VariableTok{None}\NormalTok{,}
+\NormalTok{        context: Optional[}\StringTok{\textquotesingle{}AgentContext\textquotesingle{}}\NormalTok{] }\OperatorTok{=} \VariableTok{None}\NormalTok{,}
+\NormalTok{        middleware: Optional[List] }\OperatorTok{=} \VariableTok{None}\NormalTok{,}
+\NormalTok{        max\_iterations: }\BuiltInTok{int} \OperatorTok{=} \DecValTok{10}
+\NormalTok{    ):}
+        \VariableTok{self}\NormalTok{.name }\OperatorTok{=}\NormalTok{ name}
+        \VariableTok{self}\NormalTok{.instructions }\OperatorTok{=}\NormalTok{ instructions}
+        \VariableTok{self}\NormalTok{.model\_client }\OperatorTok{=}\NormalTok{ model\_client}
+        \CommentTok{\# Process optional components with defaults}
+        \VariableTok{self}\NormalTok{.tools }\OperatorTok{=} \VariableTok{self}\NormalTok{.\_process\_tools(tools }\KeywordTok{or}\NormalTok{ [])}
+        \VariableTok{self}\NormalTok{.memory }\OperatorTok{=}\NormalTok{ memory}
+        \VariableTok{self}\NormalTok{.context }\OperatorTok{=}\NormalTok{ context }\KeywordTok{or}\NormalTok{ AgentContext()}
+        \VariableTok{self}\NormalTok{.middleware\_chain }\OperatorTok{=}\NormalTok{ MiddlewareChain(middleware }\KeywordTok{or}\NormalTok{ [])}
+
+    \AttributeTok{@abstractmethod}
+    \ControlFlowTok{async} \KeywordTok{def}\NormalTok{ run(}\VariableTok{self}\NormalTok{): ...}
+    \KeywordTok{def}\NormalTok{ run\_stream(}\VariableTok{self}\NormalTok{): ...}
+\end{Highlighting}
+\end{Shaded}
+
+This is the concrete shape of the ``minimal yet complete'' interface
+from §9, plus the streaming-first requirement from §9.1 (both
+\texttt{run} and \texttt{run\_stream} on the same class) and the
+middleware chain from §9.5.
+
+\subsubsection{\texorpdfstring{18.2 A minimal working agent
+(\texttt{picoagents})}{18.2 A minimal working agent (picoagents)}}\label{a-minimal-working-agent-picoagents}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ImportTok{import}\NormalTok{ asyncio}
+\ImportTok{from}\NormalTok{ picoagents }\ImportTok{import}\NormalTok{ Agent, OpenAIChatCompletionClient}
+
+\KeywordTok{def}\NormalTok{ get\_weather(location: }\BuiltInTok{str}\NormalTok{) }\OperatorTok{{-}\textgreater{}} \BuiltInTok{str}\NormalTok{:}
+    \CommentTok{"""Get current weather for a given location."""}
+    \ControlFlowTok{return} \SpecialStringTok{f"The current weather in }\SpecialCharTok{\{}\NormalTok{location}\SpecialCharTok{\}}\SpecialStringTok{ is sunny with a temperature of 25°C."}
+
+\NormalTok{agent }\OperatorTok{=}\NormalTok{ Agent(}
+\NormalTok{    name}\OperatorTok{=}\StringTok{"assistant"}\NormalTok{,}
+\NormalTok{    description}\OperatorTok{=}\StringTok{"Helpful assistant"}\NormalTok{,}
+\NormalTok{    instructions}\OperatorTok{=}\StringTok{"You are helpful. Use tools where appropriate."}\NormalTok{,}
+\NormalTok{    model\_client}\OperatorTok{=}\NormalTok{OpenAIChatCompletionClient(model}\OperatorTok{=}\StringTok{"gpt{-}4.1{-}mini"}\NormalTok{),}
+\NormalTok{    tools}\OperatorTok{=}\NormalTok{[get\_weather],}
+\NormalTok{)}
+
+\ControlFlowTok{async} \KeywordTok{def}\NormalTok{ main():}
+    \ControlFlowTok{async} \ControlFlowTok{for}\NormalTok{ event }\KeywordTok{in}\NormalTok{ agent.run\_stream(}\StringTok{"What\textquotesingle{}s the weather like in New York?"}\NormalTok{):}
+        \BuiltInTok{print}\NormalTok{(event)}
+
+\NormalTok{asyncio.run(main())}
+\end{Highlighting}
+\end{Shaded}
+
+\texttt{get\_weather} here is a plain custom tool (§6.1);
+\texttt{agent.run\_stream} is the streaming execution mode from §9.1.
+
+\subsubsection{18.3 Environment setup \& API key
+hygiene}\label{environment-setup-api-key-hygiene}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ExtensionTok{python3} \AttributeTok{{-}m}\NormalTok{ venv multiagent\_env}
+\BuiltInTok{source}\NormalTok{ multiagent\_env/bin/activate}
+\ExtensionTok{pip}\NormalTok{ install picoagents}
+\end{Highlighting}
+\end{Shaded}
+
+Never hardcode an API key. Insecure:
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ImportTok{from}\NormalTok{ openai }\ImportTok{import}\NormalTok{ OpenAI}
+\NormalTok{client }\OperatorTok{=}\NormalTok{ OpenAI(api\_key}\OperatorTok{=}\StringTok{"sk{-}xxxxxxxx"}\NormalTok{)  }\CommentTok{\# exposes the key in source}
+\end{Highlighting}
+\end{Shaded}
+
+Preferred, read it from the environment instead:
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ImportTok{from}\NormalTok{ openai }\ImportTok{import}\NormalTok{ OpenAI}
+\NormalTok{client }\OperatorTok{=}\NormalTok{ OpenAI()  }\CommentTok{\# reads OPENAI\_API\_KEY from the environment automatically}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\BuiltInTok{export} \VariableTok{OPENAI\_API\_KEY}\OperatorTok{=}\StringTok{"sk{-}xxxxxxxx"}          \CommentTok{\# set for this shell session}
+\BuiltInTok{echo} \VariableTok{$OPENAI\_API\_KEY}                          \CommentTok{\# verify it\textquotesingle{}s set}
+\BuiltInTok{echo} \StringTok{\textquotesingle{}export OPENAI\_API\_KEY="sk{-}xxxxxxxx"\textquotesingle{}} \OperatorTok{\textgreater{}\textgreater{}}\NormalTok{ \textasciitilde{}/.zshrc }\KeywordTok{\&\&} \BuiltInTok{source}\NormalTok{ \textasciitilde{}/.zshrc   }\CommentTok{\# persist it}
+\end{Highlighting}
+\end{Shaded}
+
+\subsubsection{18.4 Typed dictionaries (LangGraph
+state)}\label{typed-dictionaries-langgraph-state}
+
+A plain \texttt{dict} gives efficient, flexible key-based storage but no
+structural or type checking. LangGraph state is typically defined with a
+\texttt{TypedDict} instead, so the graph's shared state has a checkable
+shape:
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ImportTok{from}\NormalTok{ typing }\ImportTok{import}\NormalTok{ TypedDict}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{19. General Software Engineering
+Principles}\label{general-software-engineering-principles}
+
+A tangent captured while reading about computer-use agents, but
+generally applicable and worth keeping rather than dropping.
+
+\subsubsection{19.1 SOLID + friends}\label{solid-friends}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Principle
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Idea
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+SoC (Separation of Concerns) & Split system responsibilities into
+independent parts (UI, logic, DB); improves cohesion, reduces
+coupling \\
+SRP (Single Responsibility) & A class/module should have one reason to
+change; increases cohesion, reduces ripple effects \\
+LSP (Liskov Substitution) & Subclasses must be substitutable for their
+parent without breaking behavior; preserves polymorphism \\
+OCP (Open/Closed) & Open for extension, closed for modification; prefer
+new abstractions over editing existing code \\
+DIP (Dependency Inversion) & Depend on abstractions, not concrete
+implementations \\
+DRY (Don't Repeat Yourself) & Avoid duplicated logic through
+abstraction/reuse \\
+YAGNI (You Aren't Gonna Need It) & Don't build a feature until it's
+actually needed \\
+KISS (Keep It Simple, Stupid) & Prefer the simplest solution over
+premature optimization \\
+\end{longtable}
+}
+
+\subsubsection{19.2 Design patterns}\label{design-patterns}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Pattern
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Idea
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Singleton & Ensures only one instance of an object exists globally,
+useful for shared resources (logger, config), but can increase coupling
+and violate SRP if overused \\
+Factory & Centralizes object creation instead of direct instantiation,
+supports OCP by allowing new types without touching client code \\
+Builder & Constructs a complex object step by step, improves readability
+and SoC by separating construction from representation \\
+Facade & Provides a simple interface over a complex subsystem, improves
+encapsulation, reduces client-side complexity/coupling \\
+Observer & One object automatically notifies its dependents on state
+change \\
+Command & Encapsulates a request/action as an object, with
+\texttt{execute()} / \texttt{undo()} \\
+\end{longtable}
+}
+
+\subsubsection{19.3 Anti-patterns}\label{anti-patterns}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Anti-pattern
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+What goes wrong
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Spaghetti code & Tangled logic, unclear structure, high coupling, low
+cohesion; violates separation of concerns, hard to maintain/debug \\
+Golden hammer & Overusing one familiar tool/pattern for every problem
+regardless of fit \\
+Boat anchor & An unused component/framework kept ``just in case,''
+adding maintenance burden for no benefit \\
+Dead code & Unreachable or unused code left in the system \\
+God object/class & One class does everything, violates SRP, causes low
+cohesion/high coupling, hard to test or extend \\
+Copy-and-paste programming & Duplicating code instead of
+abstracting/reusing it, invites regressions when one copy is fixed and
+the others aren't \\
+\end{longtable}
+}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{20. Adjacent Note: Spine-Leaf Network
+Architecture}\label{adjacent-note-spine-leaf-network-architecture}
+
+A one-off infrastructure note from the Jio internship material,
+unrelated to the AI-agent content above, kept here rather than force-fit
+elsewhere.
+
+Jio uses a \textbf{spine-leaf architecture} to manage 147 workflows
+cohesively:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Leaf layer}: access switches that aggregate traffic from
+  servers and storage.
+\item
+  \textbf{Spine layer}: high-speed switches interconnecting every leaf
+  switch, guaranteeing any-to-any connectivity with minimal latency.
+\end{itemize}
+
+Every leaf-to-leaf path is exactly two hops, which prevents bottlenecks,
+and the topology scales out flexibly, unlike a vertical scale-up model.
+This suits data centers with heavy lateral (east-west) traffic. It's a
+deliberate departure from the traditional three-tier design
+(\textbf{access} switches → \textbf{aggregation} switches →
+\textbf{core} switches), which routes lateral traffic up and back down
+through a core rather than directly leaf-to-leaf.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{21. Open Items \& Where These Notes Leave
+Off}\label{open-items-where-these-notes-leave-off}
+
+Carried over verbatim from the source notes so the gaps aren't lost in
+the merge:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Databricks course}: the original notes contain a timestamp
+  marker (``12:55, need to continue from here once given access to the
+  Databricks platform'') between the conceptual \emph{AI Agents
+  Fundamentals} material and the hands-on \emph{Fundamentals}
+  walkthrough (§17). The hands-on material was in fact captured
+  afterward, but the source document trails off immediately after the
+  ``Evaluating AI Agents'' / MLflow-scorers note with a bare,
+  unelaborated ``SQL''; that final thread was never written up and
+  there's no way to know what point it was meant to capture.
+\item
+  \textbf{Designing Multi-Agent Systems}: an explicit self-reminder in
+  the original Chapter 4 notes says: \emph{``TBC: review from 4.2
+  onwards (especially the code), 4.6 completely skipped.''} Concretely:
+  Chapter 4's code samples (agent class, execution loop, tool calling,
+  memory, middleware; see §9, §18) were captured at the bullet-point
+  level but not re-verified against the book's actual code;
+  \textbf{subsection 4.6 has no notes at all}. Chapter 5 (\emph{Building
+  Computer Use Agents}) has only a one-line definition (§10 intro is
+  unrelated content that follows it) before the notes pivot to the
+  general software-engineering tangent in §19, and the rest of Chapter 5
+  wasn't captured. Chapters 6--8 are absent entirely (no notes taken).
+  Chapter 9 (\emph{Multi-Agent Frameworks}) has only the ``Intuitive
+  Developer Experience with Layered Abstractions'' subsection and its
+  one code sample (§18.2), and the rest of the chapter, presumably a
+  framework-by-framework comparison, wasn't captured.
+\end{itemize}
+
+Net effect: the concept-level material (§2--§16) is in good shape and
+internally consistent across all three sources; the primary follow-up is
+finishing the \emph{Designing Multi-Agent Systems} read from §4.6 onward
+and re-running its code samples directly rather than trusting the
+bullet-note paraphrase.
+
+\end{document}

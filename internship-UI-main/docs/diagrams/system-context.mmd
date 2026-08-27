@@ -1,0 +1,23 @@
+flowchart TB
+    Dev[Developer]
+    Pdm[PDM]
+    RrTeam[RR Team]
+    Privacy[Privacy Reviewer]
+    Tops[TOPs]
+    Mgr[RR Manager]
+    Admin[Admin]
+
+    subgraph System["RR Portal"]
+        App[RR Portal Application]
+    end
+
+    DBX["Databricks Workspace\n(SQL Warehouse, Model Serving, Unity Catalog, Lakebase)"]
+
+    Dev --> App
+    Pdm --> App
+    RrTeam --> App
+    Privacy --> App
+    Tops --> App
+    Mgr --> App
+    Admin --> App
+    App <--> DBX

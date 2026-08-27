@@ -1,0 +1,78 @@
+import { Hono } from "hono";
+import { query } from "../db/client.ts";
+import { requireAuth } from "../middleware/auth.ts";
+
+const chat = new Hono();
+chat.use("*", requireAuth);
+
+interface MessageRow {
+  id: string;
+  rr_id: string;
+  stage_id: string;
+  from_role: string;
+  text: string;
+  timestamp: string;
+  created_at: number;
+}
+
+async function rrExists(id: string) {
+  return (await query("SELECT id FROM rrs WHERE id = ?", [id])).length > 0;
+}
+
+// ── GET /rrs/:id/messages ─────────────────────────────────────────────────────
+
+chat.get("/:id/messages", async (c) => {
+  const id = c.req.param("id");
+  if (!await rrExists(id)) return c.json({ error: "RR not found" }, 404);
+
+  const rows = await query<MessageRow>(
+    "SELECT * FROM chat_messages WHERE rr_id = ? ORDER BY created_at ASC, id ASC",
+    [id]
+  );
+  return c.json(rows);
+});
+
+// ── POST /rrs/:id/messages ────────────────────────────────────────────────────
+
+chat.post("/:id/messages", async (c) => {
+  const id = c.req.param("id");
+  if (!await rrExists(id)) return c.json({ error: "RR not found" }, 404);
+
+  const body = await c.req.json<{
+    stage_id: string;
+    from_role: "team" | "you";
+    text: string;
+    timestamp?: string;
+  }>();
+
+  if (!body.stage_id?.trim()) return c.json({ error: "stage_id is required" }, 400);
+  if (!body.text?.trim())     return c.json({ error: "text is required" }, 400);
+  if (body.from_role !== "team" && body.from_role !== "you")
+    return c.json({ error: 'from_role must be "team" or "you"' }, 400);
+
+  const msgId    = crypto.randomUUID();
+  const timestamp = body.timestamp ?? new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  await query(
+    "INSERT INTO chat_messages (id, rr_id, stage_id, from_role, text, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
+    [msgId, id, body.stage_id.trim(), body.from_role, body.text.trim(), timestamp]
+  );
+
+  const created = (await query<MessageRow>("SELECT * FROM chat_messages WHERE id = ?", [msgId]))[0];
+  return c.json(created, 201);
+});
+
+// ── DELETE /rrs/:id/messages/:msgId ──────────────────────────────────────────
+
+chat.delete("/:id/messages/:msgId", async (c) => {
+  const rrId  = c.req.param("id");
+  const msgId = c.req.param("msgId");
+
+  const row = await query("SELECT id FROM chat_messages WHERE id = ? AND rr_id = ?", [msgId, rrId]);
+  if (!row[0]) return c.json({ error: "Message not found" }, 404);
+
+  await query("DELETE FROM chat_messages WHERE id = ?", [msgId]);
+  return c.json({ deleted: msgId });
+});
+
+export default chat;

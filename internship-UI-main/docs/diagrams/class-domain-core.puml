@@ -1,0 +1,95 @@
+@startuml class-domain-core
+!include style-mono.puml
+title RR Portal — Domain Model: Core RR Lifecycle
+hide circle
+
+class User <<core>> {
+  -id: string <<PK>>
+  -username: string <<UK>>
+  -role: string
+  -name: string
+  -password: string
+  ..bcrypt hash, cost 10..
+}
+
+class RR <<core>> {
+  -id: string <<PK>>
+  ..format RR-YYYY-NNN..
+  -title: string
+  -type: string
+  ..Standard | Minor | Bug Fix..
+  -status: string
+  -eta: string
+  -completion: int
+  -createdBy: string
+  -rrTeamMember: string
+  -formData: string
+  ..JSON, schema-less..
+  -regularisedByTops: boolean
+  -topsReasoning: string
+  -createdAt: long
+}
+
+class RRMember <<core>> {
+  -rrId: string <<FK>>
+  -role: string
+  ..developer | lead | pdm..
+  -email: string
+}
+
+class RRApprovalStage <<core>> {
+  -rrId: string <<FK>>
+  -stageId: string
+  ..privacy | rr-team | tops..
+  -status: string
+  ..pending|reviewing|approved|revise..
+  -flags: string
+  ..JSON: fieldKey -> note..
+  -seq: int
+  -updatedBy: string
+  -updatedAt: long
+  +canTransition(role, targetStatus): boolean
+}
+
+class ChatMessage <<core>> {
+  -id: string <<PK>>
+  -rrId: string <<FK>>
+  -stageId: string
+  -fromRole: string
+  ..team | you..
+  -text: string
+  -timestamp: string
+  -createdAt: long
+}
+
+class TopsDeploymentInfo <<core>> {
+  -rrId: string <<PK, FK>>
+  -crNumber: string
+  -crExecutor: string
+  -crPresentationDate: string
+  -plannedDeployment: string
+}
+
+class SourceApproval <<approval>> {
+  -rrId: string <<FK>>
+  -approver: string
+  -status: string
+  -required: boolean
+}
+
+User "1" --> "0..*" RR : creates
+RR "1" *-- "1..2" RRMember : has
+RR "1" *-- "3" RRApprovalStage : has
+RR "1" *-- "0..*" ChatMessage : has
+RR "1" o-- "0..1" TopsDeploymentInfo : has
+RR "1" *-- "0..*" SourceApproval : has
+
+note bottom of RRApprovalStage
+  No enforced FK constraints or multi-statement
+  transactions (Delta / SQL Statements REST API).
+  Cascade deletes and stage authorization are
+  handled entirely in route code.
+  See §7.1 and §10.2 of SOLUTIONS_DESIGN.md.
+end note
+
+@enduml

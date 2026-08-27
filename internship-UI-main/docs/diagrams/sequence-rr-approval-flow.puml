@@ -1,0 +1,58 @@
+@startuml sequence-rr-approval-flow
+!include style-mono.puml
+title RR Portal — RR Creation & Approval Sequence
+
+participant "Developer /\nPDM" as DevPdm
+participant "Hono API\n(routes/rrs.ts)" as API
+participant "Databricks SQL" as DB
+participant "RR Team" as RrTeam
+participant "TOPs" as Tops
+
+DevPdm -> API : POST /rrs {title, type, formData}
+activate API
+API -> DB : INSERT rrs
+API -> DB : INSERT rr_members (1..2 per role)
+API -> DB : INSERT rr_approval_stages\n(privacy, rr-team, tops; seq 0..2)
+API -> DB : INSERT notifications\n(target_role: rr-manager, rr-team)
+API --> DevPdm : 201 {id: RR-YYYY-NNN}
+deactivate API
+
+RrTeam -> API : PATCH /rrs/:id/stages/rr-team\n{status: reviewing}
+activate API
+API -> API : canApproveStage(role, "rr-team")
+alt authorized
+  API -> DB : UPDATE rr_approval_stages SET status
+  API -> DB : INSERT notification (target_role: rr-team)
+  API --> RrTeam : 200 OK
+else unauthorized
+  API --> RrTeam : 403 Forbidden
+end
+deactivate API
+
+RrTeam -> API : PATCH /rrs/:id/stages/rr-team\n{status: approved}
+activate API
+API -> DB : UPDATE rr_approval_stages SET status = 'approved'
+API -> DB : INSERT notification (target_role: developer, pdm)
+API --> RrTeam : 200 OK
+deactivate API
+
+Tops -> API : PATCH /rrs/:id/stages/tops\n{status: approved}
+activate API
+API -> DB : UPDATE rr_approval_stages SET status = 'approved'
+API -> DB : INSERT notification\n(target_role: developer, pdm, rr-manager, admin)
+API --> Tops : 200 OK
+deactivate API
+
+Tops -> API : PATCH /rrs/:id/tops-info\n{crNumber, crExecutor, plannedDeployment}
+activate API
+API -> DB : check-then-insert/update tops_deployment_info
+API --> Tops : 200 OK
+deactivate API
+
+note over API, DB
+  Each arrow into DB is an independently committed
+  statement — no wrapping transaction across a stage
+  transition and its notification fan-out. §7.1, §10.5
+end note
+
+@enduml

@@ -1,0 +1,158 @@
+erDiagram
+    USERS ||--o{ RRS : creates
+    RRS ||--o{ RR_MEMBERS : has
+    RRS ||--o{ RR_APPROVAL_STAGES : has
+    RRS ||--o{ CHAT_MESSAGES : has
+    RRS ||--o| TOPS_DEPLOYMENT_INFO : has
+    USERS ||--o{ SAVED_TEAMS : owns
+    SAVED_TEAMS ||--o{ SAVED_TEAM_MEMBERS : has
+    USERS ||--o{ APPROVAL_REQUESTS : owns
+    USERS ||--o{ ARB_NUMBERS : owns
+    USERS ||--o{ OWNED_DATABASES : owns
+    OWNED_DATABASES ||--o{ SOURCE_ACCESS_REQUESTS : receives
+    USERS ||--o{ IMPACT_NOTIFICATIONS : owns
+    USERS ||--o{ ARB_MEETINGS : owns
+    RRS ||--o{ SOURCE_APPROVALS : has
+    USERS ||--o{ NOTIFICATIONS : "targets (by role, not id)"
+
+    USERS {
+        string id PK
+        string username UK
+        string role
+        string name
+        string password "bcrypt hash, cost 10"
+    }
+    RRS {
+        string id PK "format RR-YYYY-NNN"
+        string title
+        string type "Standard RR | Minor RR | Bug Fix RR"
+        string status "Pending | In Progress | Completed | ..."
+        string eta
+        int completion "0-100"
+        string created_by
+        string rr_team_member
+        string form_data "JSON — full form/document body, schema-less"
+        int regularised_by_tops "0/1 boolean"
+        string tops_reasoning
+        bigint created_at "unix epoch seconds"
+    }
+    RR_MEMBERS {
+        string rr_id FK
+        string role "developer|lead|pdm"
+        string email
+    }
+    RR_APPROVAL_STAGES {
+        string rr_id FK
+        string stage_id "privacy|rr-team|tops"
+        string status "pending|reviewing|approved|revise"
+        string flags "JSON: field_key -> revision note"
+        int seq "pipeline order, 0-indexed"
+        string updated_by
+        bigint updated_at
+    }
+    CHAT_MESSAGES {
+        string id PK
+        string rr_id FK
+        string stage_id
+        string from_role "team|you"
+        string text
+        string timestamp "display string, not sortable"
+        bigint created_at "sort key"
+    }
+    TOPS_DEPLOYMENT_INFO {
+        string rr_id PK, FK
+        string cr_number
+        string cr_executor
+        string cr_presentation_date
+        string planned_deployment
+    }
+    SAVED_TEAMS {
+        string id PK
+        string name
+        string owner_id FK
+        bigint created_at
+    }
+    SAVED_TEAM_MEMBERS {
+        string team_id FK
+        string role
+        string email
+    }
+    SOURCE_APPROVALS {
+        string rr_id FK
+        string approver
+        string status
+        int required "0/1 boolean"
+    }
+    APPROVAL_REQUESTS {
+        string id PK
+        string type "business|ranger-policy|source|impact"
+        string rr_id FK "nullable"
+        string owner_id FK
+        string data "JSON payload, type-specific shape"
+        string status "Pending|Approved|Denied"
+        bigint created_at
+    }
+    ARB_NUMBERS {
+        string owner_id PK, FK
+        string data "JSON, per-user scratch data"
+        bigint updated_at
+    }
+    NOTIFICATIONS {
+        string id PK
+        string type "submission|assignment|approval|stage|deployment"
+        string target_role "delivery queue key, NOT a user id"
+        string title
+        string description
+        string rr_id FK "nullable"
+        int read "0/1 boolean"
+        bigint created_at
+    }
+    OWNED_DATABASES {
+        string id PK
+        string owner_id FK
+        string path "e.g. hive.prod.marketing.campaign_events"
+        string description
+        bigint created_at
+    }
+    SOURCE_ACCESS_REQUESTS {
+        string id PK
+        string db_id FK
+        string requested_by
+        string rr_id
+        string rr_title
+        string justification "mandatory at submission"
+        string status "pending|approved|denied"
+        string denial_reason "mandatory if status=denied"
+        string submitted_date
+        string resolved_date
+        bigint created_at
+    }
+    IMPACT_NOTIFICATIONS {
+        string id PK
+        string owner_id FK
+        string team
+        string email
+        string rr_id
+        string rr_title
+        string impact_description
+        string notified_date
+        string status "pending|approved|rejected"
+        string rejection_reason
+        bigint created_at
+    }
+    ARB_MEETINGS {
+        string id PK
+        string owner_id FK
+        string rr_id
+        string rr_title
+        string meeting_iso "ISO 8601, drives the time-gated approve button"
+        string meeting_display_date
+        string meeting_time
+        string meeting_type "Virtual|In-Person"
+        string attendees "JSON string array"
+        int approved "0/1 boolean"
+        int rejected "0/1 boolean"
+        string rejection_reason
+        string agenda
+        bigint created_at
+    }

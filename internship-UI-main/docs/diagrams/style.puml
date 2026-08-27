@@ -1,0 +1,89 @@
+' Shared PlantUML style for RR Portal diagrams.
+' Mirrors the se-edu / CS2113 house style: flat solid-color boxes, strictly
+' orthogonal (right-angle) connectors, no diagonal lines, generous spacing
+' so lines don't cross where a layout hint can avoid it.
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam roundcorner 4
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam ArrowColor #333333
+skinparam ArrowFontColor #333333
+skinparam ArrowFontSize 11
+skinparam ArrowThickness 1.2
+
+skinparam class {
+  BackgroundColor White
+  BorderColor #333333
+  FontColor #1a1a1a
+  AttributeFontSize 11
+  AttributeFontColor #333333
+}
+
+skinparam class<<client>> {
+  BackgroundColor #90A4AE
+  BorderColor #455A64
+  FontColor White
+}
+skinparam class<<entry>> {
+  BackgroundColor #263238
+  BorderColor #000000
+  FontColor White
+}
+skinparam class<<route>> {
+  BackgroundColor #4FC3F7
+  BorderColor #0288D1
+  FontColor #002733
+}
+skinparam class<<middleware>> {
+  BackgroundColor #FFB74D
+  BorderColor #EF6C00
+  FontColor #3E2200
+}
+skinparam class<<lib>> {
+  BackgroundColor #FFF176
+  BorderColor #F9A825
+  FontColor #3E3400
+}
+skinparam class<<db>> {
+  BackgroundColor #EF5350
+  BorderColor #B71C1C
+  FontColor White
+}
+skinparam class<<ai>> {
+  BackgroundColor #AB47BC
+  BorderColor #6A1B9A
+  FontColor White
+}
+skinparam class<<external>> {
+  BackgroundColor #66BB6A
+  BorderColor #2E7D32
+  FontColor White
+}
+skinparam class<<core>> {
+  BackgroundColor #64B5F6
+  BorderColor #1565C0
+  FontColor #002050
+}
+skinparam class<<approval>> {
+  BackgroundColor #4FC3F7
+  BorderColor #0277BD
+  FontColor #002733
+}
+skinparam class<<team>> {
+  BackgroundColor #FFD54F
+  BorderColor #F9A825
+  FontColor #3E3400
+}
+skinparam class<<notify>> {
+  BackgroundColor #A1887F
+  BorderColor #4E342E
+  FontColor White
+}
+skinparam class<<exception>> {
+  BackgroundColor #FFA726
+  BorderColor #E65100
+  FontColor #3E2200
+}

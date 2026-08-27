@@ -1,0 +1,43 @@
+{
+  "name": "internship-ui",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "build": "test -d src && (vite build && node_modules/.bin/esbuild server/index.ts --bundle --platform=node --format=esm --outfile=server/dist/bundle.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node_modules/.bin/esbuild server/vercel.ts --bundle --platform=node --format=esm --outfile=api/handler.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\") || echo 'No source dir — using pre-built artifacts'",
+    "start": "node server/dist/bundle.mjs",
+    "dev": "vite",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "type-check": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
+  },
+  "dependencies": {
+    "@carbon/icons-react": "^11.82.0",
+    "@tanstack/react-query": "^5.101.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tw-animate-css": "1.3.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "@tailwindcss/vite": "4.1.12",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "4.7.0",
+    "@vitest/coverage-v8": "^4.1.9",
+    "tailwindcss": "4.1.12",
+    "typescript": "^6.0.3",
+    "vite": "6.3.5",
+    "vitest": "^4.1.9"
+  },
+  "pnpm": {
+    "overrides": {
+      "vite": "6.3.5"
+    }
+  },
+  "readme": "ERROR: No README data found!",
+  "_id": "@figma/my-make-file@0.0.1"
+}

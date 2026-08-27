@@ -1,0 +1,81 @@
+@startuml class-backend-routes
+!include style-mono.puml
+title RR Portal — Backend Request-Handling Classes
+hide circle
+
+class "App\n(Hono root)" as App <<entry>>
+
+class AuthMiddleware <<middleware>> {
+  +requireAuth(c, next): void
+  +requireRole(...roles): Middleware
+  +canApproveStage(role, stageId): boolean
+  ..admin always passes both checks..
+}
+
+class AuthRoute <<route>> {
+  +login(username, password): {token, role, name}
+  +me(): JWTPayload
+}
+
+class RrsRoute <<route>> {
+  +list(): RR[]
+  +create(body): RR
+  +get(id): RR
+  +patch(id, body): RR
+  +delete(id): void
+  +listStages(id): Stage[]
+  +patchStage(id, stageId, status, flags): Stage
+}
+
+class ChatRoute <<route>> {
+  +listMessages(rrId): Message[]
+  +postMessage(rrId, body): Message
+  +deleteMessage(rrId, msgId): void
+}
+
+class TopsRoute <<route>> {
+  +getInfo(rrId): TopsDeploymentInfo
+  +patchInfo(rrId, body): TopsDeploymentInfo
+}
+
+class AgentsRoute <<route>> {
+  +proxy(path, body): Response
+  ..attaches service token,\n60s timeout -> 504, upstream fail -> 502..
+}
+
+class DatabricksAuth <<lib>> {
+  +getAppServiceToken(): string
+  ..M2M OAuth on Databricks Apps,\nstatic PAT fallback on Vercel..
+}
+
+class DbClient <<db>> {
+  +query(sql, params): Row[]
+  +runStatement(sql): StatementId
+  +pollStatement(id): Result
+  ..each call independently committed,\nno multi-statement transaction..
+}
+
+App --> AuthMiddleware : wires
+App --> AuthRoute
+App --> RrsRoute
+App --> ChatRoute
+App --> TopsRoute
+App --> AgentsRoute
+
+AuthMiddleware ..> RrsRoute : guards
+AuthMiddleware ..> ChatRoute : guards
+AuthMiddleware ..> TopsRoute : guards
+
+AgentsRoute --> DatabricksAuth : uses
+RrsRoute --> DbClient
+ChatRoute --> DbClient
+TopsRoute --> DbClient
+AuthRoute --> DbClient
+
+note right of DbClient
+  Wraps the Databricks SQL Statements
+  REST API — no ORM, no driver, no
+  connection pool. See §7.1.
+end note
+
+@enduml

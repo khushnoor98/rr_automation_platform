@@ -1,0 +1,56 @@
+@startuml dfd-rr-lifecycle
+!include style.puml
+title RR Portal — Level 1 DFD: RR Lifecycle & Approvals
+skinparam rectangle {
+  BackgroundColor #90A4AE
+  BorderColor #455A64
+  FontColor White
+}
+skinparam usecase {
+  BackgroundColor #4FC3F7
+  BorderColor #0277BD
+  FontColor #002733
+}
+skinparam database {
+  BackgroundColor #EF5350
+  BorderColor #B71C1C
+  FontColor White
+}
+skinparam nodesep 65
+skinparam ranksep 65
+
+rectangle "Developer /\nPDM" as DevPdm
+rectangle "Privacy / RR Team /\nTOPs / RR Manager" as Reviewer
+rectangle "Admin" as Admin
+
+usecase "1.0\nAuthenticate\nUser" as P1
+usecase "2.0\nManage RR\n(create/edit/delete)" as P2
+usecase "3.0\nProcess Stage\nApproval" as P3
+usecase "8.0\nFan-out\nNotifications" as P8
+
+database "D1  Users" as D1
+database "D2  RRs" as D2
+database "D3  RR Approval Stages" as D3
+database "D6  Notifications" as D6
+
+DevPdm -down-> P1 : username + password
+P1 -down-> D1 : verify credentials
+P1 -up-> DevPdm : signed JWT
+
+DevPdm -down-> P2 : RR form data
+P2 -down-> D2 : insert / update RR row
+P2 -down-> D3 : seed 3-stage pipeline
+
+Reviewer -down-> P3 : stage status change
+Admin -down-> P3 : bulk override
+P3 -down-> D3 : read / write status + flags
+
+P2 -down-> P8 : submission event
+P3 -down-> P8 : stage-transition event
+P8 -down-> D6 : insert notification\n(target_role)
+
+D6 -up-> DevPdm : role-scoped feed
+D6 -up-> Reviewer : role-scoped feed
+D6 -up-> Admin : role-scoped feed
+
+@enduml

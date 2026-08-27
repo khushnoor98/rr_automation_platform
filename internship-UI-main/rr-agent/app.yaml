@@ -1,0 +1,22 @@
+command:
+  - uvicorn
+  - app:app
+  - --host
+  - 0.0.0.0
+env:
+  - name: JWT_SECRET
+    valueFrom: jwt-secret
+  - name: DATABRICKS_TOKEN
+    valueFrom: databricks-token
+  - name: DATABRICKS_HOST
+    valueFrom: databricks-host
+  - name: DATABRICKS_SQL_PATH
+    valueFrom: sql-path
+  - name: DATABRICKS_SCHEMA
+    value: "rr_portal"
+  - name: DATABRICKS_MODEL
+    value: "databricks-meta-llama-3-3-70b-instruct"
+  - name: DISABLE_TRACING
+    value: "1"
+  - name: ALLOWED_ORIGINS
+    value: "https://internship-ui-gzdf.vercel.app,https://rr-portal-7474658244210367.aws.databricksapps.com"

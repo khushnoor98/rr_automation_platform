@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Dev as Engineer
+    participant GH as GitHub Actions
+    participant DBX as Databricks CLI
+    participant Bundle as Databricks Asset Bundle
+
+    Dev->>GH: git push to main
+    GH->>GH: type-check, test-backend, test-frontend, test-agent (parallel, most continue-on-error)
+    GH->>GH: build (npm run build → dist/, server/dist/bundle.mjs, api/handler.mjs)
+    GH->>GH: upload build-artifacts
+    GH->>DBX: setup-cli
+    GH->>Bundle: databricks bundle deploy (uses DATABRICKS_HOST/TOKEN secrets)
+    Bundle-->>DBX: rr_portal + rr_agent apps updated
+    GH->>Bundle: databricks bundle run rr_portal
+    GH->>Bundle: databricks bundle run rr_agent
+    Bundle-->>GH: both apps restarted with new source

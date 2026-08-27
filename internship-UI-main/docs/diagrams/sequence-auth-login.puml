@@ -1,0 +1,50 @@
+@startuml sequence-auth-login
+!include style-mono.puml
+title RR Portal — Login Sequence
+
+actor User
+participant "React SPA" as SPA
+participant "Hono API\n(routes/auth.ts)" as API
+participant "Databricks SQL\n(users table)" as DB
+
+User -> SPA : enter username + password
+activate SPA
+SPA -> API : POST /auth/login {username, password}
+activate API
+
+API -> API : rate limiter check\n(10 attempts / 15 min / IP)
+
+alt rate limit exceeded
+  API --> SPA : 429 Too Many Requests
+else within limit
+  API -> DB : SELECT * FROM users WHERE username = ?
+  activate DB
+  DB --> API : user row (or none)
+  deactivate DB
+
+  alt user found
+    API -> API : bcrypt.compare(password, user.passwordHash)
+  else user not found
+    API -> API : bcrypt.compare(password, dummyHash)\n(constant-time-equivalent — prevents\nusername enumeration via timing)
+  end
+
+  alt credentials valid
+    API -> API : sign JWT {userId, username, role, name}\n(HS256, 7-day expiry)
+    API --> SPA : 200 {token, role, name, username}
+    SPA -> SPA : localStorage.setItem("rr_token", token)
+  else invalid
+    API --> SPA : 401 Unauthorized
+  end
+end
+
+deactivate API
+SPA --> User : dashboard or error message
+deactivate SPA
+
+note over API, DB
+  Every subsequent request re-verifies the JWT
+  independently in server/middleware/auth.ts —
+  the role claim is never trusted client-side. §10.1
+end note
+
+@enduml

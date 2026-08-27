@@ -1,0 +1,47 @@
+@startuml sequence-ai-agent-proxy
+!include style-mono.puml
+title RR Portal — AI Agent Cross-Service Auth Sequence
+
+participant "React SPA" as SPA
+participant "Hono API\n(routes/agents.ts)" as API
+participant "databricksAuth.ts" as DbxAuth
+participant "rr-agent\n(FastAPI + LangGraph)" as Agent
+
+SPA -> API : POST /agents/chat\nAuthorization: Bearer <user JWT>
+activate API
+API -> DbxAuth : getAppServiceToken()
+activate DbxAuth
+
+alt Databricks App runtime\n(auto-injected service-principal creds)
+  DbxAuth -> DbxAuth : OAuth client_credentials\nagainst /oidc/v1/token\n(cached until 30s before expiry)
+else Vercel runtime\n(no auto-injected creds)
+  DbxAuth -> DbxAuth : fall back to static\nDATABRICKS_TOKEN PAT
+end
+
+DbxAuth --> API : service token
+deactivate DbxAuth
+
+API -> Agent : forward request\nX-RR-Token: <user JWT> (unchanged)\nAuthorization: Bearer <service token>
+activate Agent
+
+Agent -> Agent : verify_token(X-RR-Token)\n-> decode user identity, apply per-user rate limit
+Agent -> Agent : _check_thread_access(thread_id, user)\n-> first caller to touch a thread_id owns it
+
+alt thread owned by this user (or new thread)
+  Agent -> Agent : run LangGraph turn\n(ground / draft / review_loop / compact)
+  Agent --> API : 200 JSON (or SSE stream)
+else thread owned by a different user
+  Agent --> API : 403 Forbidden
+end
+
+deactivate Agent
+API --> SPA : proxied response\n(60s time-to-first-byte budget;\n504 on timeout, 502 on upstream failure)
+deactivate API
+
+note right of Agent
+  Thread ownership is first-write-wins in an
+  in-memory dict — does not survive an
+  rr-agent process restart. §9.6
+end note
+
+@enduml

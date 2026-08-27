@@ -1,0 +1,48 @@
+@startuml container-diagram
+!include style.puml
+title RR Portal — Container Diagram
+hide circle
+hide members
+
+skinparam packageStyle frame
+skinparam nodesep 70
+skinparam ranksep 90
+
+class "React SPA\n(Vite build, TanStack\nQuery cache)" as SPA <<client>>
+
+package "Deployment Target A — Vercel" as Vercel {
+  class "Static CDN\n(dist/)" as CDN <<lib>>
+  class "Serverless Function\napi/handler.mjs\n(Hono app, esbuild bundle)" as FN <<entry>>
+}
+
+package "Deployment Target B — Databricks Apps" as DbxApps {
+  class "rr_portal App\n(same Hono app,\nlong-running Node process)" as NodeApp <<entry>>
+  class "rr_agent App\n(FastAPI + LangGraph,\nuvicorn)" as AgentApp <<ai>>
+}
+
+package "Databricks Workspace" as DbxWs {
+  class "SQL Warehouse\n(Delta tables,\nschema rr_portal)" as WH <<external>>
+  class "Lakebase (Postgres)\nAgent checkpoint store\n— optional" as Lakebase <<external>>
+  class "Model Serving Endpoint\ndatabricks-meta-llama-\n3-3-70b-instruct" as Serving <<external>>
+  class "Unity Catalog\ninformation_schema\n(read-only grounding)" as UCat <<external>>
+}
+
+SPA --> CDN : static assets
+SPA --> FN : REST, Bearer/\nX-RR-Token JWT
+SPA ..> NodeApp : alt. deployment
+
+FN --> WH : SQL Statements\nREST API
+FN --> AgentApp : server-to-server\nproxy /agents/*
+
+NodeApp --> WH : SQL Statements\nREST API
+NodeApp --> AgentApp : server-to-server\nproxy /agents/*
+
+AgentApp --> Serving : inference
+AgentApp --> UCat : grounding queries
+AgentApp ..> Lakebase : checkpointer,\nif DATABASE_URL set
+
+SPA -[hidden]down-> Vercel
+Vercel -[hidden]down-> DbxApps
+DbxApps -[hidden]down-> DbxWs
+
+@enduml

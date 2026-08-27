@@ -1,0 +1,113 @@
+@startuml class-domain-approvals
+!include style-mono.puml
+title RR Portal — Domain Model: Teams, Approvals & Notifications
+hide circle
+
+class SavedTeam <<team>> {
+  -id: string <<PK>>
+  -name: string
+  -ownerId: string <<FK>>
+  -createdAt: long
+}
+
+class SavedTeamMember <<team>> {
+  -teamId: string <<FK>>
+  -role: string
+  -email: string
+}
+
+class ApprovalRequest <<approval>> {
+  -id: string <<PK>>
+  -type: string
+  ..business|ranger-policy|source|impact..
+  -rrId: string <<FK, nullable>>
+  -ownerId: string <<FK>>
+  -data: string
+  ..JSON, type-specific shape..
+  -status: string
+  -createdAt: long
+}
+
+class ARBNumber <<approval>> {
+  -ownerId: string <<PK, FK>>
+  -data: string
+  ..JSON, per-user scratch data..
+  -updatedAt: long
+}
+
+class OwnedDatabase <<approval>> {
+  -id: string <<PK>>
+  -ownerId: string <<FK>>
+  -path: string
+  -description: string
+  -createdAt: long
+}
+
+class SourceAccessRequest <<approval>> {
+  -id: string <<PK>>
+  -dbId: string <<FK>>
+  -requestedBy: string
+  -rrId: string
+  -justification: string
+  ..mandatory at submission..
+  -status: string
+  -denialReason: string
+  ..mandatory if status=denied..
+  +approve(): void
+  +deny(reason: string): void
+}
+
+class ImpactNotification <<approval>> {
+  -id: string <<PK>>
+  -ownerId: string <<FK>>
+  -team: string
+  -email: string
+  -rrId: string
+  -impactDescription: string
+  -status: string
+  ..pending|acknowledged|escalated..
+}
+
+class ARBMeeting <<approval>> {
+  -id: string <<PK>>
+  -ownerId: string <<FK>>
+  -rrId: string
+  -meetingIso: string
+  ..drives time-gated approve button..
+  -meetingType: string
+  -attendees: string
+  -approved: boolean
+  -rejected: boolean
+  +isApprovable(): boolean
+}
+
+class Notification <<notify>> {
+  -id: string <<PK>>
+  -type: string
+  ..submission|assignment|approval|\nstage|deployment..
+  -targetRole: string
+  ..delivery queue key, NOT a user id..
+  -title: string
+  -description: string
+  -rrId: string <<FK, nullable>>
+  -read: boolean
+  -createdAt: long
+}
+
+User "1" --> "0..*" SavedTeam : owns
+SavedTeam "1" *-- "0..*" SavedTeamMember : has
+User "1" --> "0..*" ApprovalRequest : owns
+User "1" --> "0..1" ARBNumber : owns
+User "1" --> "0..*" OwnedDatabase : owns
+OwnedDatabase "1" --> "0..*" SourceAccessRequest : receives
+User "1" --> "0..*" ImpactNotification : owns
+User "1" --> "0..*" ARBMeeting : owns
+User "1" --> "0..*" Notification : targets (by role)
+
+note bottom of Notification
+  Broadcast by target_role, not per-user — a
+  documented scale ceiling once a role has more
+  than one concurrent active user. See §7.3.
+end note
+
+@enduml

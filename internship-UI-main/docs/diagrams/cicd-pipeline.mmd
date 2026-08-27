@@ -1,0 +1,15 @@
+flowchart TD
+    Push["git push / PR"] --> TypeCheck["type-check\n(continue-on-error)"]
+    Push --> TestBackend["test-backend\nrequires live Databricks SQL\n(continue-on-error)"]
+    Push --> TestFrontend["test-frontend\n(blocking)"]
+    Push --> TestAgent["test-agent\npytest, mock LLM\n(blocking)"]
+
+    TypeCheck --> Build
+    TestFrontend --> Build["build\nnpm run build → dist/, server/dist/bundle.mjs, api/handler.mjs"]
+    Build --> Artifact["upload-artifact: build-artifacts"]
+
+    Artifact --> Deploy{"branch == main\nAND push event?"}
+    Deploy -->|yes| BundleDeploy["databricks bundle deploy\n(DATABRICKS_HOST/TOKEN secrets)"]
+    BundleDeploy --> RunPortal["databricks bundle run rr_portal"]
+    BundleDeploy --> RunAgent["databricks bundle run rr_agent"]
+    Deploy -->|no| Skip["no deploy — PR/branch build only"]

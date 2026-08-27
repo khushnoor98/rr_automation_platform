@@ -1,0 +1,95 @@
+bundle:
+  name: rr-portal
+
+sync:
+  include:
+    # Override gitignore: Vite output + single self-contained server bundle
+    - "dist/**"
+    - "server/dist/bundle.mjs"
+    # Python agent source
+    - "rr-agent/**"
+  exclude:
+    - ".env"
+    - "rr-agent/.venv/**"
+    - "rr-agent/__pycache__/**"
+    - "rr-agent/**/__pycache__/**"
+    - "rr-agent/.pytest_cache/**"
+    - "rr-agent/tests/**"
+    - "e2e/**"
+    - "node_modules/**"
+    - "server/node_modules/**"
+    - "package-lock.json"
+    - "pnpm-lock.yaml"
+    - "server/package-lock.json"
+    # Exclude TypeScript source — only the compiled bundle is needed
+    - "src/**"
+    - "server/index.ts"
+    - "server/app.ts"
+    - "server/db/**"
+    - "server/routes/**"
+    - "server/lib/**"
+    - "server/middleware/**"
+    - "server/test/**"
+    - "server/tsconfig.json"
+    - "server/vitest.config.ts"
+    # Also exclude the old per-file dist (only bundle.mjs is needed)
+    - "server/dist/index.js"
+    - "server/dist/app.js"
+    - "server/dist/db/**"
+    - "server/dist/routes/**"
+    - "server/dist/lib/**"
+    - "server/dist/middleware/**"
+
+resources:
+  apps:
+    rr_portal:
+      name: rr-portal
+      description: Release Request Portal
+      source_code_path: .
+      resources:
+        - name: jwt-secret
+          secret:
+            scope: rr-portal
+            key: jwt-secret
+            permission: READ
+        - name: databricks-token
+          secret:
+            scope: rr-portal
+            key: databricks-token
+            permission: READ
+        - name: sql-path
+          secret:
+            scope: rr-portal
+            key: sql-path
+            permission: READ
+
+    rr_agent:
+      name: rr-agent
+      description: RR Agent — LangGraph drafting assistant
+      source_code_path: rr-agent
+      resources:
+        - name: jwt-secret
+          secret:
+            scope: rr-portal
+            key: jwt-secret
+            permission: READ
+        - name: databricks-token
+          secret:
+            scope: rr-portal
+            key: databricks-token
+            permission: READ
+        - name: databricks-host
+          secret:
+            scope: rr-portal
+            key: databricks-host
+            permission: READ
+        - name: sql-path
+          secret:
+            scope: rr-portal
+            key: sql-path
+            permission: READ
+
+targets:
+  default:
+    workspace:
+      host: https://dbc-667455ad-94fb.cloud.databricks.com
