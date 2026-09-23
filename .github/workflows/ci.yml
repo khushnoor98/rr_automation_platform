@@ -5,6 +5,12 @@ on:
   pull_request:
     branches: [main]
 
+# The actual project lives in internship-UI-main/ (repo root is one level up), so every
+# run step defaults to that directory unless a step overrides it below.
+defaults:
+  run:
+    working-directory: internship-UI-main
+
 jobs:
   # ── Type check (frontend) ────────────────────────────────────────────────────
   type-check:
@@ -32,11 +38,11 @@ jobs:
         with:
           node-version: 23
           cache: npm
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: internship-UI-main/server/package-lock.json
       - run: npm ci
-        working-directory: server
+        working-directory: internship-UI-main/server
       - run: npm test
-        working-directory: server
+        working-directory: internship-UI-main/server
         env:
           JWT_SECRET: ci-test-secret-not-used-in-production-xxxx
 
@@ -65,7 +71,7 @@ jobs:
       - run: pip install fastapi uvicorn sse-starlette pydantic "pyjwt[crypto]" python-dotenv "langgraph>=0.2" "langchain-core>=0.3" "langgraph-checkpoint-postgres>=2.0" "psycopg[binary]>=3.1" "psycopg-pool>=3.1" pytest pytest-asyncio httpx
         # langchain-databricks omitted: lazy import only reached in prod (DATABRICKS_HOST set); mock path used in CI
       - run: pytest tests/ -v
-        working-directory: rr-agent
+        working-directory: internship-UI-main/rr-agent
         env:
           JWT_SECRET: test-secret
           ALLOWED_ORIGINS: http://localhost:5173
@@ -88,8 +94,8 @@ jobs:
         with:
           name: build-artifacts
           path: |
-            dist/
-            server/dist/bundle.mjs
+            internship-UI-main/dist/
+            internship-UI-main/server/dist/bundle.mjs
 
   # ── Deploy to Databricks (main only) ─────────────────────────────────────────
   # Runs automatically on every push to main after a successful build.
@@ -106,6 +112,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: build-artifacts
+          # upload-artifact strips the internship-UI-main/ prefix (least-common-ancestor of
+          # the two upload paths), so extract back into it explicitly — databricks.yml's
+          # sync.include paths (dist/**, server/dist/bundle.mjs) are relative to there.
+          path: internship-UI-main
       - uses: actions/setup-node@v4
         with:
           node-version: 23

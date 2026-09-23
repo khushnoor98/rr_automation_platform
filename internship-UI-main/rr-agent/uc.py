@@ -8,8 +8,9 @@ import re
 
 import httpx
 
+from databricks_auth import get_auth_header
+
 HOST = os.getenv("DATABRICKS_HOST", "").replace("https://", "").replace("http://", "")
-TOKEN = os.getenv("DATABRICKS_TOKEN", "")
 WAREHOUSE_ID = (os.getenv("DATABRICKS_SQL_PATH", "").rstrip("/").split("/") or [""])[-1]
 SCHEMA = os.getenv("DATABRICKS_SCHEMA", "rr_portal")
 
@@ -23,7 +24,11 @@ _MOCK_DUPLICATES: list[dict] = []
 
 
 def _mock_mode() -> bool:
-    return os.getenv("DATABRICKS_MODEL") == "mock" or not HOST or not TOKEN
+    # Can't check OAuth M2M availability without a network call, so this stays a synchronous
+    # env-presence check — true if neither credential path (service-principal or PAT) exists.
+    has_oauth = bool(os.getenv("DATABRICKS_CLIENT_ID")) and bool(os.getenv("DATABRICKS_CLIENT_SECRET"))
+    has_credential = has_oauth or bool(os.getenv("DATABRICKS_TOKEN"))
+    return os.getenv("DATABRICKS_MODEL") == "mock" or not HOST or not has_credential
 
 
 def _keywords(brief: str, limit: int = 4) -> list[str]:
@@ -32,10 +37,11 @@ def _keywords(brief: str, limit: int = 4) -> list[str]:
 
 
 async def _run_statement(statement: str, parameters: list[dict]) -> list[dict]:
+    headers = {**(await get_auth_header()), "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=15) as client:
         res = await client.post(
             f"https://{HOST}/api/2.0/sql/statements",
-            headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"},
+            headers=headers,
             json={
                 "warehouse_id": WAREHOUSE_ID,
                 "statement": statement,

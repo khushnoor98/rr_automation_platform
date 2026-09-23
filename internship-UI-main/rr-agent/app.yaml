@@ -6,8 +6,14 @@ command:
 env:
   - name: JWT_SECRET
     valueFrom: jwt-secret
-  - name: DATABRICKS_TOKEN
-    valueFrom: databricks-token
+  # DATABRICKS_TOKEN intentionally NOT set here (Phase 0): Databricks Apps' unified auth tries
+  # a PAT first if present, before ever attempting OAuth M2M — so a PAT here would silently
+  # keep every Databricks call on the old long-lived static credential forever. Databricks Apps
+  # auto-injects DATABRICKS_CLIENT_ID/DATABRICKS_CLIENT_SECRET for this app's own service
+  # principal with no declaration needed; graph.py's ChatDatabricks and uc.py's
+  # databricks_auth.get_auth_header() both fall through to that automatically once no PAT is
+  # in the way. Local dev keeps DATABRICKS_TOKEN in rr-agent/.env as the fallback, since the
+  # auto-injected service-principal credential only exists for a deployed Databricks App.
   - name: DATABRICKS_HOST
     valueFrom: databricks-host
   - name: DATABRICKS_SQL_PATH
