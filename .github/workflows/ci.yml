@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: 23
           cache: npm
+          cache-dependency-path: internship-UI-main/package-lock.json
       - run: npm ci
       - run: npm run type-check
 
@@ -56,6 +57,7 @@ jobs:
         with:
           node-version: 23
           cache: npm
+          cache-dependency-path: internship-UI-main/package-lock.json
       - run: npm ci
       - run: npm test
 
@@ -88,6 +90,7 @@ jobs:
         with:
           node-version: 23
           cache: npm
+          cache-dependency-path: internship-UI-main/package-lock.json
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-artifact@v4
