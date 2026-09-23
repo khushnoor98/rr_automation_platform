@@ -21,6 +21,11 @@ sync:
     - "package-lock.json"
     - "pnpm-lock.yaml"
     - "server/package-lock.json"
+    # package.json isn't needed at runtime either (server/dist/bundle.mjs is self-contained) —
+    # syncing it without a lockfile made Databricks Apps' auto npm-install step crash
+    # (npm's Arborist: "Cannot read properties of null (reading 'edgesOut')").
+    - "package.json"
+    - "server/package.json"
     # Exclude TypeScript source — only the compiled bundle is needed
     - "src/**"
     - "server/index.ts"
