@@ -122,3 +122,24 @@ After that: typed storage + Unity Catalog policy, then the browser walk-through,
 - **Override rule tightened:** any non-empty description had un-flagged a column (dictionary row `mobile_no`, flag "no", description "Phone" -> value stayed raw). Now PII Flag = No **and** Description starting `Not PII: <reason>`. Tests added; stored `mobile_no` value masked by re-running the backfill (1 value) and the typed tables re-projected.
 - **Deployed** (`bundle deploy` + `bundle run rr_portal`) twice; the app had been STOPPED by the workspace ("stopped due to workspace or account status") and was restarted with `databricks apps start`. App reports RUNNING. Frontend 67 tests, server 7, `tsc` clean, live masking run all pass.
 - **Phase 6 (Unity Catalog) approved by the user but NOT done:** the first step (`databricks postgres create-catalog rr_lakebase --json '{"spec":{"branch":"projects/rr-portal-lakebase/branches/production","postgres_database":"databricks_postgres","create_database_if_missing":false}}'`) was blocked by the auto-mode classifier ("Modify Shared Resources"). Needs a Bash permission rule, or the user to run it. Then: governed tag `rr_pii`, tag `sample_value_1..3` on `rr_sample_rows`, mask function + policy exempting admins, verify.
+
+## 2026-10-16 — handover: where Unity Catalog (phase 6) stands and what to do next
+
+**State**
+- Catalog `rr_lakebase` exists and is ACTIVE (`MANAGED_ONLINE_CATALOG`, branch `projects/rr-portal-lakebase/branches/production`, database `databricks_postgres`, owner shravanidhus1@gmail.com). `create-catalog` now answers "already exists". Request body is in `db/uc/catalog.json` (PowerShell mangles inline JSON; use `--json "@<full path>"`).
+- Unity Catalog shows **no schemas** in it yet. UC connects as the Postgres role `shravanidhus1@gmail.com`; `rr_portal`, `rr_sample_rows` and `rr_dictionary_rows` belong to the app role `rr_portal_app`, so that role cannot see them.
+- Everything else (masking, typed tables, reviewer fix, Save fix, strict override, deploy) is done, committed and live. Last commit `f2bd302`. Nothing pushed to a remote.
+
+**To do, in order** (the auto-mode classifier blocked steps 1 and 3; each needs a Bash permission rule or for you to run it)
+1. **Grant read access to the UC role** (blocked as "Permission Grant"): from `server/`, run `node --experimental-strip-types --env-file=../.env scripts/grant-uc-reader.ts "shravanidhus1@gmail.com"`. Gives USAGE on `rr_portal` and SELECT on only `rr_sample_rows`, `rr_dictionary_rows`.
+2. Check: `databricks tables list rr_lakebase rr_portal` should show the two tables (if still empty, wait a few minutes and retry; the catalog may need to sync).
+3. **Governed tag `rr_pii`** (tag policy), then tag `sample_value_1`, `sample_value_2`, `sample_value_3` on `rr_sample_rows` (the spike found this works through UC).
+4. **Mask function** in a governance schema, and an **ABAC column-mask policy** on the tag for all account users, **exempting admins only** (the user's decision). Direct `SET MASK` on a registered Lakebase table is refused; use the tag + policy route.
+5. **Verify:** a non-admin principal reads masked values; an admin reads the stored (already portal-masked) values. Delete nothing else; clean up only objects created.
+6. Document in `PLAN_PII_MASKING.md` what it covers (reads through Unity Catalog only; the portal's own reads rely on the server-side masking) and tick phase 6.
+7. Then phase 7 leftovers: update `PROJECT_CHECKLIST.md`, and finish the browser walk-through (the author path and Privacy path were checked by the user on local; re-check on the live URL after the last deploy).
+
+**Reminders**
+- The app's compute was STOPPED by the workspace once today ("stopped due to workspace or account status"); if the live URL says "App Not Available", run `databricks apps start rr-portal` then `databricks bundle run rr_portal`.
+- Local servers (backend 3001, Vite 5173) may still be running from this session.
+- Remaining pending items from the earlier list: analytical dashboard, Privacy's turn opening before the document exists, security/CI items, roadmap.

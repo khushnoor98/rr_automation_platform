@@ -1,6 +1,6 @@
 # Plan — keep raw PII out of the RR Document, and enforce the same labels in Unity Catalog
 
-Written 2026-10-15. Built the same day (phases 1–4). Status: **phases 0–5 built and verified 2026-10-15; 6 needs your go-ahead; 7 partly done (walk-through, deploy pending).** Tick boxes as each item is done AND verified
+Written 2026-10-15. Built the same day (phases 1–4). Status: **phases 0–5 built, verified and deployed 2026-10-15; 6 approved, catalog registered, blocked at the UC read grant (see SESSION_LOG 2026-10-16); 7 partly done.** Tick boxes as each item is done AND verified
 (a test or a live check, not "it typechecks").
 
 ## 1. Problem, in one paragraph
