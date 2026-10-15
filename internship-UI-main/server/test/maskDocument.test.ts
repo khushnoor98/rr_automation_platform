@@ -41,3 +41,31 @@ describe("maskDocumentFields", () => {
     expect(r.report[0]).toMatchObject({ field: "minor-sample", kind: "unparsed" });
   });
 });
+
+import { projectDocument } from "../lib/projectSamples.ts";
+
+describe("projectDocument (typed rows for Unity Catalog)", () => {
+  const dict = JSON.stringify([
+    { Column: "nick", "Data Type": "string", Nullable: "no", Description: "", "PII Flag": "Yes" },
+    { Column: "", "Data Type": "", Nullable: "", Description: "", "PII Flag": "" },
+  ]);
+  const stored = {
+    "infosec-dict": dict,
+    "infosec-sample": sample([
+      { "Column Name": "nick", "Sample Value 1": "B****" },
+      { "Column Name": "email", "Sample Value 1": "a***@b.com" },
+      { "Column Name": "amount", "Sample Value 1": "42" },
+      { "Table Name": "" },
+    ]),
+  };
+  it("labels PII columns by flag or name and keeps the rest false; skips blank rows", () => {
+    const { samples, dicts } = projectDocument(stored);
+    expect(samples.map((r) => [r.column_name, r.is_pii, r.pii_reason])).toEqual([["nick", true, "flag"], ["email", true, "name"], ["amount", false, null]]);
+    expect(samples[0]).toMatchObject({ source_key: "infosec-sample", row_order: 0, sample_value_1: "B****" });
+    expect(dicts).toEqual([{ source_key: "infosec-dict", row_order: 0, column_name: "nick", data_type: "string", nullable: "no", description: "", pii_flag: "Yes" }]);
+  });
+  it("tolerates missing or malformed tables", () => {
+    expect(projectDocument({})).toEqual({ samples: [], dicts: [] });
+    expect(projectDocument({ "bug-sample": "{oops" })).toEqual({ samples: [], dicts: [] });
+  });
+});

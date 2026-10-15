@@ -4,6 +4,8 @@ import { query } from "../db/client.ts";
 import { allocateNumber, markUsed } from "../db/ids.ts";
 import { requireAuth, canApproveStage, type JWTPayload } from "../middleware/auth.ts";
 import { getAppServiceToken } from "../lib/databricksAuth.ts";
+import { refreshProjection } from "../lib/projectSamples.ts";
+import { SAMPLE_FIELD_KEYS, DICT_FIELD_KEYS } from "../../shared/pii.ts";
 import { maskDocumentFields, MASKING_REPORT_KEY, type FieldMaskReport } from "../lib/maskDocument.ts";
 
 const AGENT_APP_URL = (process.env.AGENT_APP_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -663,6 +665,8 @@ rrs.patch("/:id", async (c) => {
       toSave[MASKING_REPORT_KEY] = JSON.stringify({ at: new Date().toISOString(), total: maskingReport.reduce((n, e) => n + e.count, 0), entries: maskingReport });
     }
     await saveDocumentFields(id, toSave, user.userId);
+    // typed copy for Unity Catalog (migration 0011), rebuilt from what is now stored
+    if ([...SAMPLE_FIELD_KEYS, ...DICT_FIELD_KEYS].some((k) => k in toSave)) await refreshProjection(id);
   }
 
   if (body.use_case_number !== undefined) {

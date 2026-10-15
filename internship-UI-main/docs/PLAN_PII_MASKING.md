@@ -1,6 +1,6 @@
 # Plan — keep raw PII out of the RR Document, and enforce the same labels in Unity Catalog
 
-Written 2026-10-15. Built the same day (phases 1–4). Status: **phases 0–4 built and verified 2026-10-15; 5–7 not started (6 needs your go-ahead).** Tick boxes as each item is done AND verified
+Written 2026-10-15. Built the same day (phases 1–4). Status: **phases 0–5 built and verified 2026-10-15; 6 needs your go-ahead; 7 partly done (walk-through, deploy pending).** Tick boxes as each item is done AND verified
 (a test or a live check, not "it typechecks").
 
 ## 1. Problem, in one paragraph
@@ -86,10 +86,10 @@ the column is masked, Privacy is the escalation.
 - [x] Dry-run first (report only), then apply; keep the script in `scripts/` with its output logged in `SESSION_LOG.md`
 
 ### Phase 5 — Typed projection for governance (migration `0011`)
-- [ ] `rr_sample_rows` and `rr_dictionary_rows`, owned by the app role (so Unity Catalog can read them — the existing document tables fail through UC because `rr_visible()` uses an unqualified table name and needs an owner-only fix)
-- [ ] Columns: rr_id, source_key, row_order, table_name, column_name, sample_value_1–3, `is_pii`, `pii_reason` (`flag` | `name` | `pattern`) · dictionary: column_name, data_type, nullable, description, pii_flag
-- [ ] Derived on every save from the **masked** JSON (JSON stays the UI's source of truth — low risk, UI unchanged); backfilled from existing documents
-- [ ] Access in routes via the existing visibility check (no new RLS helper function)
+- [x] `rr_sample_rows` and `rr_dictionary_rows`, owned by the app role (so Unity Catalog can read them — the existing document tables fail through UC because `rr_visible()` uses an unqualified table name and needs an owner-only fix)
+- [x] Columns: rr_id, source_key, row_order, table_name, column_name, sample_value_1–3, `is_pii`, `pii_reason` (`flag` | `name` | `pattern`) · dictionary: column_name, data_type, nullable, description, pii_flag
+- [x] Derived on every save from the **masked** JSON (JSON stays the UI's source of truth — low risk, UI unchanged); backfilled from existing documents
+- [x] Access in routes via the existing visibility check (no new RLS helper function)
 
 ### Phase 6 — Unity Catalog policy (tested in the spike; needs a permanent catalog)
 - [ ] Register the Lakebase database as a catalog (`POST /api/2.0/postgres/catalogs?catalog_id=rr_lakebase`)
