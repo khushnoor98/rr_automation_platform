@@ -60,7 +60,7 @@ the column is masked, Privacy is the escalation.
 ## 5. Phases
 
 ### Phase 0 — Confirm decisions (5 min, blocks everything)
-- [x] Answers to §10 (2026-10-15): **1 override = yes, with a reason** (PII Flag = No + a Description un-flags a name-only match; value patterns still mask) · 2 free text = leave · 3 UC exemption = admins only · 4 permanent UC objects = **not yet** (phase 6 on hold)
+- [x] Answers to §10 (2026-10-15): **1 override = yes, with a reason** (PII Flag = No + Description starting "Not PII: <reason>" un-flags a name-only match (a plain description like "Phone" does not); value patterns still mask) · 2 free text = leave · 3 UC exemption = admins only · 4 permanent UC objects = **not yet** (phase 6 on hold)
 
 ### Phase 1 — Shared classification + masking module
 - [x] `shared/pii.ts` (pure, no imports): token list, benign-suffix list, `looksLikePiiColumn`, `valueKind`, `maskValue`, `classifyColumns(dictRows)`, `maskSampleTable(rows, piiColumns)` → `{ rows, report }`

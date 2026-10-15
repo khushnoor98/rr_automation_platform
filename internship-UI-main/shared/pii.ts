@@ -41,6 +41,8 @@ export function looksLikePiiColumn(column: string): boolean {
 
 export const isYes = (v: string) => /^(y|yes|true|1)$/i.test(v.trim());
 const isNo = (v: string) => /^(n|no|false|0)$/i.test(v.trim());
+// An override needs a stated reason, not just any description: "Not PII: product first name".
+const NOT_PII_REASON = /^\s*not\s+pii\s*[:\-–]\s*\S/i;
 
 function luhn(digits: string): boolean {
   let sum = 0;
@@ -130,7 +132,7 @@ function parseRows(value: string): Record<string, unknown>[] | null {
 export interface PiiColumns {
   /** lower-cased column name → why it is treated as PII */
   pii: Map<string, PiiReason>;
-  /** lower-cased column names the author un-flagged (PII Flag = No, with a reason in Description) */
+  /** lower-cased column names the author un-flagged (PII Flag = No, Description = "Not PII: <reason>") */
   overridden: Set<string>;
 }
 
@@ -144,7 +146,7 @@ export function classifyColumns(...dictionaries: (string | undefined)[]): PiiCol
       if (!col) continue;
       const flag = String(row["PII Flag"] ?? "");
       if (isYes(flag)) { pii.set(col, "flag"); overridden.delete(col); }
-      else if (isNo(flag) && String(row["Description"] ?? "").trim() && looksLikePiiColumn(col) && !pii.has(col)) overridden.add(col);
+      else if (isNo(flag) && NOT_PII_REASON.test(String(row["Description"] ?? "")) && looksLikePiiColumn(col) && !pii.has(col)) overridden.add(col);
     }
   }
   return { pii, overridden };

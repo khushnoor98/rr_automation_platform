@@ -44,7 +44,7 @@ try {
 
   // 5 override: PII Flag No + reason un-flags a name-only match
   r = await call("PATCH", `/rrs/${rr.id}`, { form_data: {
-    "infosec-dict": JSON.stringify([{ Column: "first_name", "Data Type": "string", Nullable: "no", Description: "product first name", "PII Flag": "No" }]),
+    "infosec-dict": JSON.stringify([{ Column: "first_name", "Data Type": "string", Nullable: "no", Description: "Not PII: product first name", "PII Flag": "No" }]),
     "minor-sample": sample([{ "Column Name": "first_name", "Sample Value 1": "Widget" }]) } }, t);
   ok(cell(r.json.form_data, "minor-sample") === "Widget", "documented override leaves a name-only match unmasked");
 

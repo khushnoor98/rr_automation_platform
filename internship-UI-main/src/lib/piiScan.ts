@@ -27,7 +27,7 @@ export function scanPii(dictionary?: string, samples?: string): PiiFinding[] {
     const yes = isYes(row["PII Flag"]);
     flagged.set(col.toLowerCase(), yes);
     if (!yes && looksLikePiiColumn(col) && !cols.overridden.has(col.toLowerCase())) {
-      findings.push({ severity: "high", where: `Data Dictionary → ${col}`, message: `"${col}" looks like personal data but its PII Flag isn't Yes — its sample values are masked anyway. Set the flag, or set it to No with the reason in Description.` });
+      findings.push({ severity: "high", where: `Data Dictionary → ${col}`, message: `"${col}" looks like personal data but its PII Flag isn't Yes — its sample values are masked anyway. Set the flag, or set it to No and start Description with "Not PII: <reason>".` });
     }
     if (yes && !row["Description"].trim()) {
       findings.push({ severity: "medium", where: `Data Dictionary → ${col}`, message: `"${col}" is flagged PII but has no description — say why it is needed.` });

@@ -60,20 +60,29 @@ describe("column rules", () => {
 });
 
 describe("override", () => {
-  it("PII Flag = No with a reason un-flags a name-only match", () => {
-    const d = dict([{ Column: "first_name", "PII Flag": "No", Description: "Product first name, not a person" }]);
+  it("PII Flag = No with a Not PII: reason un-flags a name-only match", () => {
+    const d = dict([{ Column: "first_name", "PII Flag": "No", Description: "Not PII: product first name, not a person" }]);
     expect(run([{ "Column Name": "first_name", "Sample Value 1": "Widget" }], d).rows[0]["Sample Value 1"]).toBe("Widget");
+  });
+  it("an ordinary description is not a reason: \"Phone\" still masks", () => {
+    const d = dict([{ Column: "mobile_no", "PII Flag": "No", Description: "Phone" }]);
+    expect(run([{ "Column Name": "mobile_no", "Sample Value 1": "123456789" }], d).rows[0]["Sample Value 1"]).toBe("1*******");
+    expect(classifyColumns(d).overridden.size).toBe(0);
+  });
+  it("\"Not PII:\" with nothing after it is not a reason", () => {
+    const d = dict([{ Column: "first_name", "PII Flag": "No", Description: "Not PII:" }]);
+    expect(classifyColumns(d).overridden.size).toBe(0);
   });
   it("needs a reason: No with an empty description still masks", () => {
     const d = dict([{ Column: "first_name", "PII Flag": "No", Description: "" }]);
     expect(run([{ "Column Name": "first_name", "Sample Value 1": "Widget" }], d).rows[0]["Sample Value 1"]).toBe("W*****");
   });
   it("does not override the value-pattern backstop", () => {
-    const d = dict([{ Column: "mail_ref", "PII Flag": "No", Description: "internal ref" }]);
+    const d = dict([{ Column: "mail_ref", "PII Flag": "No", Description: "Not PII: internal ref" }]);
     expect(run([{ "Column Name": "mail_ref", "Sample Value 1": "a@b.com" }], d).rows[0]["Sample Value 1"]).toBe("a***@b.com");
   });
   it("an explicit Yes wins over a No in another dictionary", () => {
-    const c = classifyColumns(dict([{ Column: "first_name", "PII Flag": "No", Description: "x" }]), dict([{ Column: "first_name", "PII Flag": "Yes" }]));
+    const c = classifyColumns(dict([{ Column: "first_name", "PII Flag": "No", Description: "Not PII: x" }]), dict([{ Column: "first_name", "PII Flag": "Yes" }]));
     expect(c.pii.get("first_name")).toBe("flag");
     expect(c.overridden.has("first_name")).toBe(false);
   });
