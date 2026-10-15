@@ -396,6 +396,15 @@ export function RRDashboardPage({
     });
   }, [defaultSelectedId, ALL_RRS.length]);
 
+  // The dashboard shows the first RR as selected until the user picks another, but the rest of the app
+  // (RR Form, RR Document, Source Approval…) only learns which RR is open through onSelectRR — which used
+  // to fire only on a click. Without a click those pages got "no RR" and Save silently did nothing.
+  useEffect(() => {
+    if (newRR) return;
+    const id = ALL_RRS.find((r) => r.id === selectedId)?.id;
+    if (id && id !== defaultSelectedId) onSelectRR?.(id);
+  }, [selectedId, ALL_RRS.length, newRR]);
+
   // Reset team + source required state when switching RRs
   useEffect(() => {
     setDevelopers([...selected.developers]);

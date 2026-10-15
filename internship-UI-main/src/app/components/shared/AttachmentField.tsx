@@ -83,7 +83,7 @@ export function AttachmentField({
       )}
 
       {!rrId ? (
-        <p className={`text-[12px] text-neutral-600 ${font}`}>Save the RR first, then attach files here.</p>
+        <p className={`text-[12px] text-neutral-600 ${font}`}>Select an RR on the RR Dashboard first, then attach files here.</p>
       ) : file ? (
         <div className="flex flex-col gap-2">
           {variant === "card" && thumb && (

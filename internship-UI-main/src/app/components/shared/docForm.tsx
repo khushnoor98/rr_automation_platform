@@ -52,6 +52,16 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
   };
 }
 
+// Shown when a document page has no RR to save into, instead of letting Save silently do nothing.
+export function NoRRBanner() {
+  return (
+    <div className={`mb-4 rounded-lg border border-amber-900 bg-amber-950/40 px-4 py-3 text-[13px] text-amber-300 ${font}`}>
+      No RR is selected, so nothing you enter here can be saved. Open the <span className="font-semibold">RR Dashboard</span>, pick the RR
+      from the dropdown, then come back to this page.
+    </div>
+  );
+}
+
 export interface Bind {
   formData: Record<string, string>;
   set: (k: string, v: string) => void;

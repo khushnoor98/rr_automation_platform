@@ -11,6 +11,7 @@ import { useRR, useUpdateRR } from "../../../hooks/useRRs";
 import { useAttachments } from "../../../hooks/useAttachments";
 import { useDocumentContext, derivedSummaries } from "../../../hooks/useDocumentContext";
 import { PrivacyChecklist } from "../shared/PrivacyChecklist";
+import { NoRRBanner } from "../shared/docForm";
 
 const SECTION_KEYS = Object.keys(SECTION_META);
 const SECTION_TABS = SECTION_KEYS.map((k) => SECTION_META[k].title);
@@ -81,6 +82,8 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
             </button>
           )}
         </div>
+
+        {!rrId && !isReviewer && <NoRRBanner />}
 
         <div className="mt-4 mb-4">
           <CompletionBar pct={completionPct(formData, attached, derived)} />

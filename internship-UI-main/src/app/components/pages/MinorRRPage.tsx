@@ -4,7 +4,7 @@ import { RRPageShell } from "../shared/RRPageShell";
 import { AttachmentField } from "../shared/AttachmentField";
 import { DerivedField, StatusChip } from "../shared/DerivedField";
 import { PrivacyChecklist } from "../shared/PrivacyChecklist";
-import { BText, BTable, BSteps, useDocumentForm, completionOf, type Bind } from "../shared/docForm";
+import { NoRRBanner, BText, BTable, BSteps, useDocumentForm, completionOf, type Bind } from "../shared/docForm";
 import { RR_DOCUMENT_STAGES, STAGES_TOPS_REGULATED } from "./RRApprovalTypes";
 import { labelClass, dividerClass, font, fontSemi } from "../../styles/tokens";
 import type { DocumentContext } from "../../../hooks/useDocumentContext";
@@ -221,6 +221,8 @@ function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularise
             </button>
           )}
         </div>
+
+        {!rrId && !ro && <NoRRBanner />}
 
         <div className="mt-4 mb-4">
           <CompletionBar pct={completionOf(bind.formData, attached, REQUIRED)} />
