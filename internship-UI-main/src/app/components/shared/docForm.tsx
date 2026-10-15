@@ -24,6 +24,7 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
   const [topsReasoning, setTopsReasoning] = useState("");
   const [flags, setFlags] = useState<Record<string, string>>({});
   const [loadedFor, setLoadedFor] = useState("");
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
 
   // The inputs read their starting value once, when they mount, so the form must not mount until the
   // saved content is in state. `loadedFor` flips in the same update and is part of the form's key.
@@ -40,7 +41,10 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
   const setFlag = (k: string, comment: string) => setFlags((f) => ({ ...f, [k]: comment }));
   const save = () => {
     if (!rrId) return;
-    updateRR.mutate({ id: rrId, form_data: formData, regularised_by_tops: regularisedByTops, tops_reasoning: topsReasoning });
+    updateRR.mutate(
+      { id: rrId, form_data: formData, regularised_by_tops: regularisedByTops, tops_reasoning: topsReasoning },
+      { onSuccess: () => setSavedAt(new Date()) }
+    );
   };
   const flag = (key: string) => (isReviewer ? <FieldFlagButton fieldKey={key} flags={flags} onFlag={setFlag} /> : null);
 
@@ -48,8 +52,33 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
     currentRR, ctx, attached: files.map((f) => f.field_key),
     formData, set, flags, flagCount: Object.values(flags).filter(Boolean).length, flag,
     loadedFor, isReviewer, bind: { formData, set, readOnly: isReviewer } as Bind,
-    regularisedByTops, setRegularisedByTops, topsReasoning, setTopsReasoning, save, saving: updateRR.isPending,
+    regularisedByTops, setRegularisedByTops, topsReasoning, setTopsReasoning, save,
+    saveStatus: { pending: updateRR.isPending, error: (updateRR.error as Error | null)?.message ?? null, savedAt } as SaveStatus,
   };
+}
+
+export interface SaveStatus { pending: boolean; error: string | null; savedAt: Date | null }
+
+// Save used to give no sign it had done anything (it had — the content was stored), which read as "broken".
+export function SaveButton({ onSave, status }: { onSave?: () => void; status?: SaveStatus }) {
+  return (
+    <div className="flex items-center gap-3 shrink-0">
+      {status?.pending ? (
+        <span className={`text-xs text-neutral-400 ${font}`}>Saving…</span>
+      ) : status?.error ? (
+        <span className={`text-xs text-red-400 max-w-[260px] ${font}`}>Couldn't save: {status.error}</span>
+      ) : status?.savedAt ? (
+        <span className={`text-xs text-green-500 ${font}`}>Saved ✓ {status.savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+      ) : null}
+      <button
+        onClick={onSave}
+        disabled={status?.pending}
+        className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} bg-blue-600 hover:bg-blue-700 disabled:opacity-50`}
+      >
+        Save
+      </button>
+    </div>
+  );
 }
 
 // Shown when a document page has no RR to save into, instead of letting Save silently do nothing.

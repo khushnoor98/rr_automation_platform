@@ -11,7 +11,7 @@ import { useRR, useUpdateRR } from "../../../hooks/useRRs";
 import { useAttachments } from "../../../hooks/useAttachments";
 import { useDocumentContext, derivedSummaries } from "../../../hooks/useDocumentContext";
 import { PrivacyChecklist } from "../shared/PrivacyChecklist";
-import { NoRRBanner } from "../shared/docForm";
+import { NoRRBanner, SaveButton, type SaveStatus } from "../shared/docForm";
 
 const SECTION_KEYS = Object.keys(SECTION_META);
 const SECTION_TABS = SECTION_KEYS.map((k) => SECTION_META[k].title);
@@ -35,13 +35,14 @@ interface DocumentFormProps {
   formData: Record<string, string>;
   onFormChange: (k: string, v: string) => void;
   onSave?: () => void;
+  saveStatus?: SaveStatus;
   rrLabel?: string;
   rrId?: string;
   attached: string[];
   derived: Record<string, string>;
 }
 
-function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, rrLabel, rrId, attached, derived }: DocumentFormProps) {
+function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, saveStatus, rrLabel, rrId, attached, derived }: DocumentFormProps) {
   const isReviewer = mode === "reviewer";
   const [activeTab, setActiveTab] = useState(privacyOnly ? "Infosec" : SECTION_TABS[0]);
   const [showValidation, setShowValidation] = useState(false);
@@ -64,14 +65,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
                 : "Complete release request documentation — all sections in one page"}
             </p>
           </div>
-          {!isReviewer && (
-            <button
-              onClick={onSave}
-              className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} shrink-0 bg-blue-600`}
-            >
-              Save
-            </button>
-          )}
+          {!isReviewer && <SaveButton onSave={onSave} status={saveStatus} />}
           {isReviewer && (
             <button
               onClick={() => setShowValidation(true)}
@@ -109,6 +103,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
         )}
 
         <SectionContent
+          key={activeKey}
           section={activeKey}
           reviewerMode={isReviewer}
           flags={flags}
@@ -168,10 +163,12 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
     setLoadedFor(currentRR.id);
   }, [currentRR?.id]);
 
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   function handleSave() {
     if (!rrId) return;
-    updateRR.mutate({ id: rrId, form_data: formData });
+    updateRR.mutate({ id: rrId, form_data: formData }, { onSuccess: () => setSavedAt(new Date()) });
   }
+  const saveStatus: SaveStatus = { pending: updateRR.isPending, error: (updateRR.error as Error | null)?.message ?? null, savedAt };
 
   return (
     <RRPageShell
@@ -201,6 +198,7 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
         formData={formData}
         onFormChange={(k, v) => setFormData((p) => ({ ...p, [k]: v }))}
         onSave={handleSave}
+        saveStatus={saveStatus}
       />
     </RRPageShell>
   );

@@ -4,7 +4,7 @@ import { RRPageShell } from "../shared/RRPageShell";
 import { AttachmentField } from "../shared/AttachmentField";
 import { DerivedField, StatusChip } from "../shared/DerivedField";
 import { PrivacyChecklist } from "../shared/PrivacyChecklist";
-import { NoRRBanner, BText, BTable, BSteps, useDocumentForm, completionOf, type Bind } from "../shared/docForm";
+import { NoRRBanner, SaveButton, type SaveStatus, BText, BTable, BSteps, useDocumentForm, completionOf, type Bind } from "../shared/docForm";
 import { RR_DOCUMENT_STAGES, STAGES_TOPS_REGULATED } from "./RRApprovalTypes";
 import { labelClass, dividerClass, font, fontSemi } from "../../styles/tokens";
 import type { DocumentContext } from "../../../hooks/useDocumentContext";
@@ -53,9 +53,10 @@ interface FormProps {
   topsReasoning: string;
   onTopsReasoningChange: (v: string) => void;
   onSave?: () => void;
+  saveStatus?: SaveStatus;
 }
 
-function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, onSave }: FormProps) {
+function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, onSave, saveStatus }: FormProps) {
   const [activeTab, setActiveTab] = useState(TABS[0]);
   const ro = bind.readOnly;
   const parentUseCase = ctx?.use_case ? `${ctx.use_case.use_case_number} — ${ctx.use_case.title}` : ctx?.parent.business_use_case || "";
@@ -215,11 +216,7 @@ function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularise
               {ro ? "Reviewing the author's submission — all fields are read-only" : "Minor release request documentation — lightweight workflow, fewer fields"}
             </p>
           </div>
-          {!ro && (
-            <button onClick={onSave} className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} shrink-0 bg-blue-600`}>
-              Save
-            </button>
-          )}
+          {!ro && <SaveButton onSave={onSave} status={saveStatus} />}
         </div>
 
         {!rrId && !ro && <NoRRBanner />}
@@ -234,7 +231,7 @@ function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularise
 
         <div className={dividerClass} />
 
-        {renderTabContent()}
+        <div key={activeTab}>{renderTabContent()}</div>
 
         {activeTab === TABS[0] && !ro && (
           <RegularisedByTopsSection
@@ -281,6 +278,7 @@ export function MinorRRPage({ rrId, mode, reviewer }: { rrId?: string; mode?: "r
         topsReasoning={d.topsReasoning}
         onTopsReasoningChange={d.setTopsReasoning}
         onSave={d.save}
+        saveStatus={d.saveStatus}
       />
     </RRPageShell>
   );
