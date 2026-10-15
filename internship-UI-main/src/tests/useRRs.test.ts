@@ -122,3 +122,16 @@ describe("toDashboardItem", () => {
     expect(item.lastEdited.by).toBe("Alex Dev"); // falls back to created_by
   });
 });
+
+import { withoutServerKeys } from "../hooks/useRRs";
+describe("withoutServerKeys", () => {
+  it("drops the server-written masking-report but keeps everything else", () => {
+    const out = withoutServerKeys({ title: "t", form_data: { brief: "x", "masking-report": "{}" } });
+    expect(out).toEqual({ title: "t", form_data: { brief: "x" } });
+  });
+  it("returns the same object when there is nothing to drop", () => {
+    const d = { form_data: { brief: "x" } };
+    expect(withoutServerKeys(d)).toBe(d);
+    expect(withoutServerKeys<{ title: string; form_data?: Record<string, unknown> }>({ title: "t" })).toEqual({ title: "t" });
+  });
+});

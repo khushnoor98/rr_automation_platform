@@ -102,12 +102,20 @@ export function useUpdateRR() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: UpdateRRInput) =>
-      apiFetch<ServerRR>(`/rrs/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+      apiFetch<ServerRR>(`/rrs/${id}`, { method: "PATCH", body: JSON.stringify(withoutServerKeys(data)) }),
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: ["rrs"] });
       qc.setQueryData(["rrs", updated.id], updated);
     },
   });
+}
+
+// The document the pages hold includes keys only the server writes (the masking summary); sending
+// them back makes the server reject the whole save.
+export function withoutServerKeys<T extends { form_data?: Record<string, unknown> }>(data: T): T {
+  if (!data.form_data || !("masking-report" in data.form_data)) return data;
+  const { "masking-report": _omit, ...rest } = data.form_data;
+  return { ...data, form_data: rest };
 }
 
 // §15 release-form gate — POST /rrs/:id/submit. On success the RR gets a display_id and its
