@@ -4,6 +4,7 @@ import { query } from "../db/client.ts";
 import { allocateNumber, markUsed } from "../db/ids.ts";
 import { requireAuth, canApproveStage, type JWTPayload } from "../middleware/auth.ts";
 import { getAppServiceToken } from "../lib/databricksAuth.ts";
+import { maskDocumentFields, MASKING_REPORT_KEY, type FieldMaskReport } from "../lib/maskDocument.ts";
 
 const AGENT_APP_URL = (process.env.AGENT_APP_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -612,6 +613,7 @@ rrs.patch("/:id", async (c) => {
   if (body.form_data !== undefined) {
     const bad = Object.entries(body.form_data).find(([k, v]) => !DOC_KEY.test(k) || typeof v !== "string" || v.length > DOC_VALUE_MAX);
     if (bad) return c.json({ error: `Invalid document field "${bad[0].slice(0, 40)}"` }, 400);
+    if (MASKING_REPORT_KEY in body.form_data) return c.json({ error: `"${MASKING_REPORT_KEY}" is written by the server` }, 400);
   }
 
   // User Story / Feature / Task IDs are Azure DevOps work-item IDs. Until that integration exists
@@ -647,8 +649,20 @@ rrs.patch("/:id", async (c) => {
 
   await query(`UPDATE rrs SET ${sets.join(", ")} WHERE id = ?`, [...vals, id]);
 
+  // Raw PII never reaches the database: sample tables are masked here, before the write, and the
+  // author is told what changed (masking_report). See docs/PLAN_PII_MASKING.md.
+  let maskingReport: FieldMaskReport[] = [];
   if (body.form_data !== undefined && Object.keys(body.form_data).length) {
-    await saveDocumentFields(id, body.form_data, user.userId);
+    const masked = await maskDocumentFields(body.form_data, async () =>
+      Object.fromEntries((await query<{ field_key: string; value: string }>(
+        "SELECT field_key, value FROM rr_document_sections WHERE rr_id = ? AND field_key IN ('infosec-dict','tbl-dict')", [id]
+      )).map((d) => [d.field_key, d.value])));
+    maskingReport = masked.report;
+    const toSave = { ...masked.fields };
+    if (masked.sawSamples) {
+      toSave[MASKING_REPORT_KEY] = JSON.stringify({ at: new Date().toISOString(), total: maskingReport.reduce((n, e) => n + e.count, 0), entries: maskingReport });
+    }
+    await saveDocumentFields(id, toSave, user.userId);
   }
 
   if (body.use_case_number !== undefined) {
@@ -687,7 +701,7 @@ rrs.patch("/:id", async (c) => {
     await query("UPDATE rrs SET parent_rr_id = ? WHERE id = ?", [parent[0]?.id ?? null, id]);
   }
 
-  return c.json(await fetchEnrichedById(id));
+  return c.json({ ...(await fetchEnrichedById(id)), masking_report: maskingReport });
 });
 
 // ── GET /rrs/:id/stages ───────────────────────────────────────────────────────

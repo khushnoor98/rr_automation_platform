@@ -92,6 +92,7 @@ function BugFixForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularised
             <PrivacyChecklist
               mode={reviewer?.initials === "PR" ? "privacy" : ro ? "reviewer" : "author"}
               samples={bind.formData["bug-sample"]}
+              maskingReport={bind.formData["masking-report"]}
               attached={attached}
             />
             <Field label="Impacted Table" required flagButton={flag("bug-impacted-table")}>
@@ -160,7 +161,7 @@ function BugFixForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularised
 
         <div className={dividerClass} />
 
-        <div key={activeTab}>{renderTabContent()}</div>
+        <div key={`${activeTab}-${bind.tick ?? 0}`}>{renderTabContent()}</div>
 
         {activeTab === TABS[0] && !ro && (
           <RegularisedByTopsSection

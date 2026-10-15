@@ -160,6 +160,7 @@ function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularise
             <PrivacyChecklist
               mode={reviewer?.initials === "PR" ? "privacy" : ro ? "reviewer" : "author"}
               samples={bind.formData["minor-sample"]}
+              maskingReport={bind.formData["masking-report"]}
               attached={attached}
             />
             <Field label="Infosec / PII Approval Mail (required for every release)" required flagButton={flag("infosec-approval")}>
@@ -231,7 +232,7 @@ function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularise
 
         <div className={dividerClass} />
 
-        <div key={activeTab}>{renderTabContent()}</div>
+        <div key={`${activeTab}-${bind.tick ?? 0}`}>{renderTabContent()}</div>
 
         {activeTab === TABS[0] && !ro && (
           <RegularisedByTopsSection

@@ -3,7 +3,13 @@ import { apiFetch } from "../lib/api";
 
 // ── Server response shape ─────────────────────────────────────────────────────
 
+import type { MaskReportEntry } from "../../shared/pii";
+
+export type FieldMaskReport = MaskReportEntry & { field: string };
+
 export interface ServerRR {
+  /** PATCH /rrs/:id only: what the server masked in this save (empty when nothing). */
+  masking_report?: FieldMaskReport[];
   id: string;
   display_id: string | null;
   title: string;

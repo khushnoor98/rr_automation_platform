@@ -20,11 +20,12 @@ function StatusRow({ ok, label, detail }: { ok: boolean | null; label: string; d
 }
 
 export function PrivacyChecklist({
-  mode, dictionary, samples, attached, retentionAnswer, showRetention = false,
+  mode, dictionary, samples, maskingReport, attached, retentionAnswer, showRetention = false,
 }: {
   mode: "privacy" | "reviewer" | "author";
   dictionary?: string;      // saved JSON of the Data Dictionary table (Normal RR only)
   samples?: string;         // saved JSON of the Sample Data table
+  maskingReport?: string;   // server-written summary of the last save's masking (rr_document_sections 'masking-report')
   attached: string[];       // field keys that have a stored file
   retentionAnswer?: string; // "Yes" | "No" | undefined  (Normal RR only)
   showRetention?: boolean;
@@ -35,6 +36,12 @@ export function PrivacyChecklist({
   const mail = attached.includes("infosec-approval");
   const retentionMail = attached.includes("retention-approval");
   const hasTables = tableHasData(dictionary) || tableHasData(samples);
+
+  let masked: number | null = null;
+  try {
+    const t = maskingReport ? (JSON.parse(maskingReport) as { total?: unknown }).total : undefined;
+    if (typeof t === "number") masked = t;
+  } catch { /* unreadable summary: show nothing */ }
 
   const title = mode === "author" ? "Pre-check before you submit" : mode === "privacy" ? "What to verify" : "Privacy checks";
   const shown = findings.slice(0, 8);
@@ -48,6 +55,13 @@ export function PrivacyChecklist({
           label="Automated PII scan"
           detail={!hasTables ? "nothing entered yet" : findings.length === 0 ? "no concerns found" : `${findings.length} to look at`}
         />
+        {masked !== null && (
+          <StatusRow
+            ok={true}
+            label="Masked on save"
+            detail={masked ? `${masked} sample value${masked === 1 ? "" : "s"} masked by the portal (last save) — originals not stored` : "nothing needed masking (last save)"}
+          />
+        )}
         <StatusRow ok={mail} label="Infosec / PII approval mail (#38)" detail={mail ? "attached" : "not attached"} />
         {showRetention && (
           <StatusRow

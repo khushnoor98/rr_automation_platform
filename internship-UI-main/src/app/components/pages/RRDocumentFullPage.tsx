@@ -11,7 +11,8 @@ import { useRR, useUpdateRR } from "../../../hooks/useRRs";
 import { useAttachments } from "../../../hooks/useAttachments";
 import { useDocumentContext, derivedSummaries } from "../../../hooks/useDocumentContext";
 import { PrivacyChecklist } from "../shared/PrivacyChecklist";
-import { NoRRBanner, SaveButton, type SaveStatus } from "../shared/docForm";
+import { NoRRBanner, SaveButton, applyMasked, type SaveStatus } from "../shared/docForm";
+import type { FieldMaskReport } from "../../../hooks/useRRs";
 
 const SECTION_KEYS = Object.keys(SECTION_META);
 const SECTION_TABS = SECTION_KEYS.map((k) => SECTION_META[k].title);
@@ -36,13 +37,14 @@ interface DocumentFormProps {
   onFormChange: (k: string, v: string) => void;
   onSave?: () => void;
   saveStatus?: SaveStatus;
+  maskTick?: number;
   rrLabel?: string;
   rrId?: string;
   attached: string[];
   derived: Record<string, string>;
 }
 
-function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, saveStatus, rrLabel, rrId, attached, derived }: DocumentFormProps) {
+function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, saveStatus, maskTick = 0, rrLabel, rrId, attached, derived }: DocumentFormProps) {
   const isReviewer = mode === "reviewer";
   const [activeTab, setActiveTab] = useState(privacyOnly ? "Infosec" : SECTION_TABS[0]);
   const [showValidation, setShowValidation] = useState(false);
@@ -96,6 +98,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
             mode={privacyOnly ? "privacy" : isReviewer ? "reviewer" : "author"}
             dictionary={formData["infosec-dict"] ?? ""}
             samples={formData["infosec-sample"]}
+            maskingReport={formData["masking-report"]}
             attached={attached}
             retentionAnswer={formData["tbl-retention-gt1y"]}
             showRetention
@@ -103,7 +106,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
         )}
 
         <SectionContent
-          key={activeKey}
+          key={`${activeKey}-${maskTick}`}
           section={activeKey}
           reviewerMode={isReviewer}
           flags={flags}
@@ -164,11 +167,22 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
   }, [currentRR?.id]);
 
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [masked, setMasked] = useState<FieldMaskReport[]>([]);
+  const [maskTick, setMaskTick] = useState(0);
   function handleSave() {
     if (!rrId) return;
-    updateRR.mutate({ id: rrId, form_data: formData }, { onSuccess: () => setSavedAt(new Date()) });
+    setMasked([]);
+    updateRR.mutate({ id: rrId, form_data: formData }, {
+      onSuccess: (updated) => {
+        setSavedAt(new Date());
+        const report = (updated.masking_report ?? []).filter((e) => e.count > 0 || e.kind === "unparsed");
+        setMasked(report);
+        // tables keep their own state, so hand them the masked values and remount them
+        if (report.length) { setFormData((p) => applyMasked(p, updated)); setMaskTick((t) => t + 1); }
+      },
+    });
   }
-  const saveStatus: SaveStatus = { pending: updateRR.isPending, error: (updateRR.error as Error | null)?.message ?? null, savedAt };
+  const saveStatus: SaveStatus = { pending: updateRR.isPending, error: (updateRR.error as Error | null)?.message ?? null, savedAt, masked };
 
   return (
     <RRPageShell
@@ -199,6 +213,7 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
         onFormChange={(k, v) => setFormData((p) => ({ ...p, [k]: v }))}
         onSave={handleSave}
         saveStatus={saveStatus}
+        maskTick={maskTick}
       />
     </RRPageShell>
   );

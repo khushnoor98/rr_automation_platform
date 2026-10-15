@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Add, TrashCan } from "@carbon/icons-react";
-import { useRR, useUpdateRR } from "../../../hooks/useRRs";
+import { useRR, useUpdateRR, type ServerRR, type FieldMaskReport } from "../../../hooks/useRRs";
+import { SAMPLE_FIELD_KEYS } from "../../../../shared/pii";
 import { useAttachments } from "../../../hooks/useAttachments";
 import { useDocumentContext } from "../../../hooks/useDocumentContext";
 import { FieldFlagButton } from "../pages/FieldFlagButton";
@@ -25,6 +26,8 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
   const [flags, setFlags] = useState<Record<string, string>>({});
   const [loadedFor, setLoadedFor] = useState("");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [masked, setMasked] = useState<FieldMaskReport[]>([]);
+  const [maskTick, setMaskTick] = useState(0);
 
   // The inputs read their starting value once, when they mount, so the form must not mount until the
   // saved content is in state. `loadedFor` flips in the same update and is part of the form's key.
@@ -41,9 +44,18 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
   const setFlag = (k: string, comment: string) => setFlags((f) => ({ ...f, [k]: comment }));
   const save = () => {
     if (!rrId) return;
+    setMasked([]);
     updateRR.mutate(
       { id: rrId, form_data: formData, regularised_by_tops: regularisedByTops, tops_reasoning: topsReasoning },
-      { onSuccess: () => setSavedAt(new Date()) }
+      {
+        onSuccess: (updated) => {
+          setSavedAt(new Date());
+          const report = (updated.masking_report ?? []).filter((e) => e.count > 0 || e.kind === "unparsed");
+          setMasked(report);
+          // tables keep their own state, so hand them the masked values and remount them
+          if (report.length) { setFormData((p) => applyMasked(p, updated)); setMaskTick((t) => t + 1); }
+        },
+      }
     );
   };
   const flag = (key: string) => (isReviewer ? <FieldFlagButton fieldKey={key} flags={flags} onFlag={setFlag} /> : null);
@@ -51,18 +63,39 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
   return {
     currentRR, ctx, attached: files.map((f) => f.field_key),
     formData, set, flags, flagCount: Object.values(flags).filter(Boolean).length, flag,
-    loadedFor, isReviewer, bind: { formData, set, readOnly: isReviewer } as Bind,
+    loadedFor, isReviewer, bind: { formData, set, readOnly: isReviewer, tick: maskTick } as Bind,
     regularisedByTops, setRegularisedByTops, topsReasoning, setTopsReasoning, save,
-    saveStatus: { pending: updateRR.isPending, error: (updateRR.error as Error | null)?.message ?? null, savedAt } as SaveStatus,
+    saveStatus: { pending: updateRR.isPending, error: (updateRR.error as Error | null)?.message ?? null, savedAt, masked } as SaveStatus,
   };
 }
 
-export interface SaveStatus { pending: boolean; error: string | null; savedAt: Date | null }
+export interface SaveStatus { pending: boolean; error: string | null; savedAt: Date | null; masked?: FieldMaskReport[] }
+
+/** The sample tables (and the server's masking summary) as the server stored them after masking. */
+export function applyMasked(prev: Record<string, string>, updated: ServerRR): Record<string, string> {
+  const next = { ...prev };
+  const stored = (updated.form_data ?? {}) as Record<string, string>;
+  for (const k of [...SAMPLE_FIELD_KEYS, "masking-report"]) if (typeof stored[k] === "string") next[k] = stored[k];
+  return next;
+}
+
+/** "Masked 4 values before saving — customers.email (3), …" */
+export function maskingSummary(report: FieldMaskReport[]): string {
+  const total = report.reduce((n, e) => n + e.count, 0);
+  const shown = report.filter((e) => e.kind !== "unparsed");
+  const parts = shown.slice(0, 4).map((e) => `${e.table ? `${e.table}.` : ""}${e.column || "(no column)"} (${e.count})`);
+  const bad = report.length - shown.length;
+  return [
+    total ? `Masked ${total} value${total === 1 ? "" : "s"} before saving — ${parts.join(", ")}${shown.length > 4 ? ", …" : ""}. The originals were not stored.` : "",
+    bad ? `${bad} table${bad === 1 ? "" : "s"} couldn't be read, so ${bad === 1 ? "it was" : "they were"} saved unchecked.` : "",
+  ].filter(Boolean).join(" ");
+}
 
 // Save used to give no sign it had done anything (it had — the content was stored), which read as "broken".
 export function SaveButton({ onSave, status }: { onSave?: () => void; status?: SaveStatus }) {
   return (
-    <div className="flex items-center gap-3 shrink-0">
+    <div className="flex flex-col items-end gap-1.5 shrink-0">
+    <div className="flex items-center gap-3">
       {status?.pending ? (
         <span className={`text-xs text-neutral-400 ${font}`}>Saving…</span>
       ) : status?.error ? (
@@ -77,6 +110,10 @@ export function SaveButton({ onSave, status }: { onSave?: () => void; status?: S
       >
         Save
       </button>
+    </div>
+    {!status?.pending && !!status?.masked?.length && (
+      <p className={`text-[11px] text-amber-300 max-w-[380px] text-right ${font}`}>{maskingSummary(status.masked)}</p>
+    )}
     </div>
   );
 }
@@ -95,6 +132,8 @@ export interface Bind {
   formData: Record<string, string>;
   set: (k: string, v: string) => void;
   readOnly: boolean;
+  /** bumps when the server rewrote table values (masking), so tables re-read their value */
+  tick?: number;
 }
 
 export function BText({ bind, k, rows = 3, placeholder, minChars }: { bind: Bind; k: string; rows?: number; placeholder?: string; minChars?: number }) {
