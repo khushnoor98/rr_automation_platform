@@ -19,6 +19,7 @@ import { inputClass, dividerClass, font, fontSemi } from "../../styles/tokens";
 import type { RRSubmissionData } from "../../types/rrTypes";
 import { useRR, useUpdateRR, useCreateRR, useSubmitRR } from "../../../hooks/useRRs";
 import { useUseCases, useARBs } from "../../../hooks/useRegistry";
+import { TeamMembersEditor } from "../shared/TeamMembersEditor";
 export type { RRSubmissionData };
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -72,6 +73,11 @@ function RRFormInner({
   const [taskId, setTaskId] = useState(str("taskId"));
   const [arbNumber, setArbNumber] = useState(str("arbNumber"));
   const [useCaseNumber, setUseCaseNumber] = useState(str("useCaseNumber"));
+
+  // Team (1 to 2 each). Seeded from the saved RR; always at least one empty row to type into.
+  const savedTeam = (d?.members ?? {}) as { developers?: string[]; leads?: string[]; pdms?: string[] };
+  const seed = (a?: string[]) => (a && a.length ? [...a] : [""]);
+  const [team, setTeam] = useState({ developers: seed(savedTeam.developers), leads: seed(savedTeam.leads), pdms: seed(savedTeam.pdms) });
 
   // Use Case / ARB come from the registry (created beforehand under Identifiers), never typed.
   // Normal RR: its own use case + ARB. Minor / Bug Fix: a parent use case, no ARB.
@@ -288,6 +294,10 @@ function RRFormInner({
                   placeholder={registryUseCases.length ? "Select a use case..." : "No use cases yet — create one under Identifiers"}
                   options={useCaseOptions} />
               </Field>
+            </div>
+            <div>
+              <p className={`text-xs text-neutral-400 mb-2 ${font}`}>Team <span className="text-neutral-600">— at least one developer, lead and PDM are needed to submit</span></p>
+              <TeamMembersEditor developers={team.developers} leads={team.leads} pdms={team.pdms} onChange={setTeam} readOnly={isReviewer} />
             </div>
             {!isMinorOrBug && (
               <div className="grid grid-cols-2 gap-4">
@@ -550,7 +560,7 @@ function RRFormInner({
   const removeChildTaskLink = (id: number) => setChildTaskLinks((p) => p.length > 1 ? p.filter((l) => l.id !== id) : p);
 
   const collectData = () => ({
-    title, areaPath, iteration, userStoryId, featureId, taskId, arbNumber, useCaseNumber,
+    title, areaPath, iteration, userStoryId, featureId, taskId, arbNumber, useCaseNumber, team,
     useCases, deploymentType, deploymentReasoning,
     relatedLinks, userStoryLinks, childTaskLinks,
     parentReleaseNumber, parentBusinessUseCase, regularisedByTops, topsReasoning,
@@ -668,6 +678,14 @@ function toGateFields(data: Record<string, unknown>) {
     // "" (not undefined) so choosing "— None —" actually clears the link on the server.
     arb_number: (data.arbNumber as string) ?? "",
     use_case_number: (data.useCaseNumber as string) ?? "",
+    members: (() => {
+      const t = (data.team ?? {}) as { developers?: string[]; leads?: string[]; pdms?: string[] };
+      const clean = (a?: string[]) => (a ?? []).map((e) => e.trim()).filter(Boolean);
+      const m = { developers: clean(t.developers), leads: clean(t.leads), pdms: clean(t.pdms) };
+      // An all-empty team is "nothing entered", not "remove everyone" — never wipe members that
+      // were set on the Dashboard just because this form hadn't loaded them yet.
+      return m.developers.length || m.leads.length || m.pdms.length ? m : undefined;
+    })(),
     deployment_type: (data.deploymentType as string) || undefined,
     deployment_reasoning: (data.deploymentReasoning as string) || undefined,
     business_vertical: (data.businessVertical as string) || undefined,
@@ -772,6 +790,7 @@ export function RRFormPage({
     taskId: currentRR.task_id ?? "",
     arbNumber: currentRR.arb_number ?? "",
     useCaseNumber: currentRR.use_case_number ?? "",
+    members: currentRR.members,
     useCases: currentRR.use_cases.map((u) => ({ id: parseInt(u.id.slice(0, 8), 16) || Date.now(), description: u.description })),
     deploymentType: currentRR.deployment_type ?? "",
     deploymentReasoning: currentRR.deployment_reasoning ?? "",
@@ -816,7 +835,7 @@ export function RRFormPage({
         onFlag={handleFlag}
         onValidChange={setFormValid}
         actualRRId={currentRR?.display_id ?? currentRR?.id ?? workingRRId}
-        submitter={currentRR?.created_by ?? undefined}
+        submitter={currentRR?.created_by_name ?? currentRR?.created_by ?? undefined}
         initialData={initialData}
         onSave={mode !== "reviewer" ? handleSave : undefined}
         onSubmitForReview={mode !== "reviewer" ? handleSubmitForReview : undefined}

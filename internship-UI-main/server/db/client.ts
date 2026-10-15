@@ -69,8 +69,8 @@ export async function seedIfEmpty() {
   for (const [username, role, name, plain] of USERS) {
     const hashed = await pw.hash(plain);
     await query(
-      "INSERT INTO users (id, username, role, name, password) VALUES (gen_random_uuid(), ?, ?, ?, ?)",
-      [username, role, name, hashed]
+      "INSERT INTO users (id, username, role, name, password, email) VALUES (gen_random_uuid(), ?, ?, ?, ?, ?)",
+      [username, role, name, hashed, `${username}@rrportal.demo`]
     );
   }
 
@@ -82,8 +82,8 @@ export async function ensureAdminUser() {
   if (Number(rows[0]?.c) > 0) return;
   const hashed = await pw.hash("admin123");
   await query(
-    "INSERT INTO users (id, username, role, name, password) VALUES (gen_random_uuid(), ?, ?, ?, ?)",
-    ["admin", "admin", "System Admin", hashed]
+    "INSERT INTO users (id, username, role, name, password, email) VALUES (gen_random_uuid(), ?, ?, ?, ?, ?)",
+    ["admin", "admin", "System Admin", hashed, "admin@rrportal.demo"]
   );
   console.log("✓ Admin user added");
 }

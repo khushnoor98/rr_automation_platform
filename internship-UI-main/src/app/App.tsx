@@ -36,6 +36,7 @@ import { ARBNumberPage } from "./components/pages/ARBNumberPage";
 import { UseCaseNumberPage } from "./components/pages/UseCaseNumberPage";
 import { RangerPolicyApprovalPage } from "./components/pages/RangerPolicyApprovalPage";
 import { SuperAdminPage } from "./components/pages/SuperAdminPage";
+import { DeploymentsPage } from "./components/pages/DeploymentsPage";
 import { NotificationsPage } from "./components/pages/NotificationsPage";
 import { useNotifications } from "../hooks/useNotifications";
 import { RRAgentPage } from "./components/pages/RRAgentPage";
@@ -173,6 +174,9 @@ function PageContent({
     case "admin-overview":
       return <SuperAdminPage />;
 
+    case "deployments":
+      return <DeploymentsPage />;
+
     case "notifications":
       return <NotificationsPage />;
 
@@ -241,6 +245,7 @@ export default function App() {
     if (!authUser) return;
     const saved = loadNav(authUser.userId);
     setRole((saved?.role as UserRole) ?? (authUser.role as UserRole));
+    if (!saved && authUser.role === "data-engineer") setActivePage("deployments");
     if (saved) {
       setActiveSection(saved.activeSection);
       setActivePage(saved.activePage);
@@ -337,6 +342,7 @@ export default function App() {
           setActiveSection(section);
           if (role === "admin") setActivePage("admin-overview");
           else if (role === "rr-manager") setActivePage("rr-team-manager");
+          else if (role === "data-engineer") setActivePage("deployments");
           else if (role === "rr-team" || role === "privacy" || role === "tops")
             setActivePage(section === "tasks" ? "rr-team-dashboard" : "rr-team");
           else setActivePage("");

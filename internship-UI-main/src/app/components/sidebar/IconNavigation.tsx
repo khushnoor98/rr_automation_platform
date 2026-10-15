@@ -56,7 +56,7 @@ const ALL_NAV_ITEMS = [
 
 function getVisibleNavItems(role: UserRole) {
   return ALL_NAV_ITEMS.filter((item) => {
-    if (role === "rr-manager" || role === "admin") return item.id === "dashboard";
+    if (role === "rr-manager" || role === "admin" || role === "data-engineer") return item.id === "dashboard";
     return true;
   });
 }

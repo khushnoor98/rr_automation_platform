@@ -92,3 +92,13 @@ export async function chatTurn(
   }
   return res.json();
 }
+
+// When the agent app is asleep or restarting, the platform answers with a whole HTML page (its own
+// "App Not Available" / login screen) instead of JSON, and that used to be pasted into the chat
+// verbatim. Reduce any error to one short, readable line.
+export function describeAgentError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : "";
+  if (!raw) return "unknown error";
+  if (/<!doctype|<html|<head/i.test(raw)) return "the agent app isn't responding yet — it may be starting up";
+  return raw.length > 140 ? `${raw.slice(0, 140)}…` : raw;
+}

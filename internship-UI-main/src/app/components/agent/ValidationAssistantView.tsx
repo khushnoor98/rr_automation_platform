@@ -7,7 +7,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Ai, SendAlt, CheckmarkFilled, WarningAlt, Information, Error as ErrorIcon } from "@carbon/icons-react";
 import { font, fontSemi } from "../../styles/tokens";
-import { validateTurn } from "../../../lib/rrAgentClient";
+import { validateTurn, describeAgentError } from "../../../lib/rrAgentClient";
 import type { ReviewerRole, ValidationFinding, ValidationResult } from "../../../lib/rrAgentClient";
 import type { UserRole } from "../sidebar/types";
 import { loadAssistantSnapshot } from "./FormAssistantView";
@@ -122,7 +122,7 @@ export function ValidationAssistantView({ role, rrId }: { role: UserRole; rrId?:
       );
       reply = result.reply;
     } catch (err) {
-      reply = `I couldn't reach the RR Agent service (${err instanceof Error ? err.message : "unknown error"}) — try again shortly.`;
+      reply = `I couldn't reach the RR Agent service (${describeAgentError(err)}) — try again shortly.`;
     }
 
     setMessages((msgs) =>

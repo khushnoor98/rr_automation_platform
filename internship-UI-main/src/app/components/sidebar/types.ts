@@ -1,4 +1,4 @@
-export type UserRole = "developer" | "pdm" | "rr-manager" | "rr-team" | "privacy" | "tops" | "admin" | null;
+export type UserRole = "developer" | "pdm" | "rr-manager" | "rr-team" | "privacy" | "tops" | "admin" | "data-engineer" | null;
 
 export type RRType = "normal" | "minor" | "bug-fix";
 
@@ -30,7 +30,8 @@ export type PageKey =
   | "admin-overview"
   | "notifications"
   | "rr-agent"
-  | "rr-validation";
+  | "rr-validation"
+  | "deployments";
 
 export interface MenuItem {
   icon?: React.ReactNode;

@@ -7,11 +7,12 @@
 -- the database mints the number (so it can't be typed, duplicated or invented) and the RR
 -- Form picks from what exists.
 --
--- Idempotent (IF NOT EXISTS throughout), unlike 0001-0003. Run after 0003.
+-- Idempotent (IF NOT EXISTS throughout), unlike 0001-0003. Run after 0003. 0006 later replaces
+-- the sequences below with the number ledger.
 --
 -- Run this one AS THE APP ROLE (rr_portal_app), not as the table owner: the tables must be
 -- owned by the role the server connects as, which has no grants on tables someone else created.
--- The matching `ALTER TABLE rrs` is in 0005, which needs the opposite (run as rrs's owner).
+-- The RR -> use case link is in 0008 (a link table); numbers come from the ledger (0006).
 -- ============================================================================
 
 SET search_path TO rr_portal;

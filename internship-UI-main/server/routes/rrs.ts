@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
 import { query } from "../db/client.ts";
+import { allocateNumber, markUsed } from "../db/ids.ts";
 import { requireAuth, canApproveStage, type JWTPayload } from "../middleware/auth.ts";
 import { getAppServiceToken } from "../lib/databricksAuth.ts";
 
@@ -23,7 +24,6 @@ interface RRRow {
   feature_id: string | null;
   task_id: string | null;
   arb_number: string | null;
-  use_case_number: string | null;
   deployment_type: string | null;
   deployment_reasoning: string | null;
   business_vertical: string | null;
@@ -84,7 +84,7 @@ async function createNotif(opts: {
 // §8: resolves user_id by matching email against users.email at write time — NULL (and
 // therefore "invite pending", per §8) if no account with that email exists yet.
 async function insertMember(rrId: string, role: string, email: string) {
-  const match = await query<{ id: string }>("SELECT id FROM users WHERE email = ?", [email]);
+  const match = await query<{ id: string }>("SELECT id FROM users WHERE lower(email) = lower(?)", [email]);
   await query(
     "INSERT INTO rr_members (rr_id, role, email, user_id) VALUES (?, ?, ?, ?)",
     [rrId, role, email, match[0]?.id ?? null]
@@ -169,6 +169,9 @@ async function replaceWorkItemLinks(
 const RR_SELECT = `
   SELECT
     r.*,
+    (SELECT l.use_case_number FROM rr_use_case_link l WHERE l.rr_id = r.id) AS use_case_number,
+    (SELECT u.name FROM users u WHERE u.id = r.created_by) AS created_by_name,
+    (SELECT u.name FROM users u WHERE u.id = r.last_edited_by) AS last_edited_by_name,
     COALESCE((
       SELECT json_agg(json_build_object('role', m.role, 'email', m.email))
       FROM rr_members m WHERE m.rr_id = r.id
@@ -342,21 +345,6 @@ async function recomputeCurrentState(rrId: string) {
   await query("UPDATE rrs SET status = ? WHERE id = ?", [state, rrId]);
 }
 
-// §15: display_id is minted only once, when the release-form gate passes — never at row
-// creation. Same scan+retry approach as the pre-Lakebase generateRRId(), just targeting
-// display_id instead of doubling as the row's own primary key.
-async function generateDisplayId(): Promise<string> {
-  const year = new Date().getFullYear();
-  const existing = await query<{ c: number }>("SELECT COUNT(*) AS c FROM rrs WHERE display_id LIKE ?", [`RR-${year}-%`]);
-  let seq = Number(existing[0]?.c ?? 0) + 1;
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const id = `RR-${year}-${String(seq).padStart(3, "0")}`;
-    if (!(await query("SELECT 1 FROM rrs WHERE display_id = ?", [id])).length) return id;
-    seq++;
-  }
-  throw new Error("Could not generate a unique display_id");
-}
-
 // §15: what "the release form is OK" means, checked at first submission. This is a proposed
 // mapping from RRFormPage's own required fields, not something the process diagram enumerates
 // field-by-field (worth a sanity check against the real RR Team) — extended here to also cover
@@ -386,7 +374,8 @@ async function releaseFormGateFailures(rr: RRRow): Promise<string[]> {
 
   // Process steps 1a/1b: the use case (and, for a Normal RR, its ARB) exist before the form
   // does. Minor / Bug Fix link a parent use case instead and need no ARB.
-  if (!rr.use_case_number) missing.push(rr.rr_type === "normal" ? "use case (create one under Identifiers)" : "parent use case");
+  const linkedUseCase = await query("SELECT 1 FROM rr_use_case_link WHERE rr_id = ?", [rr.id]);
+  if (!linkedUseCase.length) missing.push(rr.rr_type === "normal" ? "use case (create one under Identifiers)" : "parent use case");
   if (rr.rr_type === "normal" && !rr.arb_number) missing.push("ARB number (create one under Identifiers)");
 
   return missing;
@@ -527,8 +516,13 @@ rrs.post("/:id/submit", async (c) => {
     return c.json({ error: "Release form incomplete", missing }, 422);
   }
 
-  const displayId = await generateDisplayId();
+  // §15: display_id is minted only once, here, when the release-form gate passes. It comes from
+  // the number ledger (server/db/ids.ts), which is atomic and never hands out the same number
+  // twice — the old count-and-check scan could give two concurrent submits the same one.
+  const ledger = await allocateNumber("RR", user.userId);
+  const displayId = ledger.number;
   await query("UPDATE rrs SET display_id = ? WHERE id = ?", [displayId, id]);
+  await markUsed(displayId, id);
   await initStages(id);
 
   await Promise.all([
@@ -585,13 +579,24 @@ rrs.patch("/:id", async (c) => {
 
   const allowed = [
     "title", "rr_type", "area_path", "iteration", "eta", "eta_change_reason", "rr_team_member",
-    "user_story_id", "feature_id", "task_id", "arb_number", "use_case_number",
+    "user_story_id", "feature_id", "task_id", "arb_number",
     "deployment_type", "deployment_reasoning", "business_vertical", "platform",
     "regularised_by_tops", "tops_reasoning", "parent_business_use_case",
     "est_dev_effort_hours", "est_release_effort_hours",
     "actual_dev_effort_hours", "actual_release_effort_hours",
     "original_estimate_hours", "remaining_hours", "completed_hours",
   ] as const;
+  // User Story / Feature / Task IDs are Azure DevOps work-item IDs. Until that integration exists
+  // there is nothing to look them up in, so at least reject obvious junk: letters, digits, dot,
+  // dash, underscore, up to 40 characters ("1234", "US-1234"). Empty clears the field.
+  for (const key of ["user_story_id", "feature_id", "task_id"] as const) {
+    const v = body[key];
+    if (v && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(v)) {
+      const label = key === "user_story_id" ? "User Story ID" : key === "feature_id" ? "Feature ID" : "Task ID";
+      return c.json({ error: `${label} "${v}" isn't a valid work-item ID — use letters, digits, "-" "_" or ".", max 40 characters` }, 400);
+    }
+  }
+
   // Use Case / ARB are linked from the registry (db/migrations/0004), never typed free-hand:
   // a non-empty number must exist there. Empty clears the link.
   if (body.use_case_number) {
@@ -613,6 +618,18 @@ rrs.patch("/:id", async (c) => {
   }
 
   await query(`UPDATE rrs SET ${sets.join(", ")} WHERE id = ?`, [...vals, id]);
+
+  if (body.use_case_number !== undefined) {
+    if (body.use_case_number === "") {
+      await query("DELETE FROM rr_use_case_link WHERE rr_id = ?", [id]);
+    } else {
+      await query(
+        `INSERT INTO rr_use_case_link (rr_id, use_case_number, linked_by) VALUES (?, ?, ?)
+         ON CONFLICT (rr_id) DO UPDATE SET use_case_number = EXCLUDED.use_case_number, linked_by = EXCLUDED.linked_by, linked_at = now()`,
+        [id, body.use_case_number, user.userId]
+      );
+    }
+  }
 
   if (body.members) {
     await query("DELETE FROM rr_members WHERE rr_id = ?", [id]);

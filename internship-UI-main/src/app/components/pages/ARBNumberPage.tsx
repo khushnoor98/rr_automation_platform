@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Upload, TrashCan, Checkmark } from "@carbon/icons-react";
-import { useUseCases, useARBs, useCreateARB, useUpdateARB, type ARB } from "../../../hooks/useRegistry";
+import { useUseCases, useARBs, useCreateARB, useUpdateARB, useReservedNumbers, useReserveNumber, useVoidNumber, type ARB } from "../../../hooks/useRegistry";
 
 const inputClass =
   "w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-sm text-neutral-50 placeholder:text-neutral-600 outline-none focus:border-neutral-600 transition-colors font-['Lexend:Regular',_sans-serif]";
@@ -259,6 +259,12 @@ export function ARBNumberPage() {
   const updateARB = useUpdateARB();
   const [current, setCurrent] = useState<ARB | null>(null);   // null = a new, unsaved ARB
   const [useCaseNumber, setUseCaseNumber] = useState("");
+  const { data: reserved = [] } = useReservedNumbers("ARB");
+  const reserve = useReserveNumber("ARB");
+  const voidNumber = useVoidNumber("ARB");
+  const [picked, setPicked] = useState("");
+  // A reservation the user holds (the picked one, else the oldest); none = assigned on create.
+  const reservedNumber = reserved.find((r) => r.number === picked)?.number ?? reserved[0]?.number ?? "";
   const saveError = (createARB.error ?? updateARB.error) as Error | null;
   const saving = createARB.isPending || updateARB.isPending;
 
@@ -305,7 +311,7 @@ export function ARBNumberPage() {
     if (current) {
       updateARB.mutate({ id: current.id, name: arbName, status, schedule_date: scheduleDate, data }, { onSuccess });
     } else {
-      createARB.mutate({ use_case_number: useCaseNumber, name: arbName, status, schedule_date: scheduleDate, data }, { onSuccess });
+      createARB.mutate({ number: reservedNumber || undefined, use_case_number: useCaseNumber, name: arbName, status, schedule_date: scheduleDate, data }, { onSuccess });
     }
   };
 
@@ -377,7 +383,31 @@ export function ARBNumberPage() {
               ARB number: <span className="font-['Lexend:SemiBold',_sans-serif]">{current.arb_number}</span> — pick it under "ARB Number" on the RR Form.
             </p>
           ) : (
-            <p className="text-xs text-neutral-600 font-['Lexend:Regular',_sans-serif]">The ARB number is assigned automatically when you create it.</p>
+            <div className="flex items-center gap-3 flex-wrap text-xs font-['Lexend:Regular',_sans-serif]">
+              <span className="text-neutral-500">ARB number</span>
+              {reservedNumber ? (
+                <>
+                  {reserved.length > 1 ? (
+                    <select value={reservedNumber} onChange={(e) => setPicked(e.target.value)} className="bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-sm text-blue-400">
+                      {reserved.map((r) => <option key={r.number} value={r.number}>{r.number}</option>)}
+                    </select>
+                  ) : (
+                    <span className="text-sm text-blue-400 font-['Lexend:SemiBold',_sans-serif]">{reservedNumber}</span>
+                  )}
+                  <span className="text-green-500">reserved for you</span>
+                  <button type="button" onClick={() => voidNumber.mutate(reservedNumber)} disabled={voidNumber.isPending}
+                    className="ml-auto text-neutral-500 hover:text-red-400 transition-colors">Release</button>
+                </>
+              ) : (
+                <>
+                  <span className="text-neutral-600">assigned when you create it</span>
+                  <button type="button" onClick={() => reserve.mutate()} disabled={reserve.isPending}
+                    className="ml-auto text-blue-400 hover:text-blue-300 transition-colors disabled:opacity-40">
+                    {reserve.isPending ? "Reserving…" : "Reserve a number now"}
+                  </button>
+                </>
+              )}
+            </div>
           )}
           {saveError && <p className="text-xs text-red-400 font-['Lexend:Regular',_sans-serif]">{saveError.message}</p>}
         </div>

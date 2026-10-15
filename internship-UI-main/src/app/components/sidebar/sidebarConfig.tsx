@@ -57,7 +57,21 @@ export function getSidebarContent(activeSection: string, role: UserRole, rrType:
             { icon: <Report size={16} className="text-neutral-50" />, label: "RR Status", page: "rr-team-manager" },
             { icon: <Renew size={16} className="text-neutral-50" />,  label: "Release Pipeline", page: "release-pipeline" },
             { icon: <Ai size={16} className="text-neutral-50" />,     label: "RR Validation", page: "rr-validation" },
+            { icon: <InProgress size={16} className="text-neutral-50" />, label: "Deployments", page: "deployments" },
           ],
+        },
+      ],
+    };
+  }
+
+  // ── Data Engineer — owns the entity-linking step after deployment ──────────
+  if (role === "data-engineer") {
+    return {
+      title: "Data Engineer",
+      sections: [
+        {
+          title: "Post-Deployment",
+          items: [{ icon: <InProgress size={16} className="text-neutral-50" />, label: "Deployments", page: "deployments" as const }],
         },
       ],
     };
@@ -74,6 +88,7 @@ export function getSidebarContent(activeSection: string, role: UserRole, rrType:
             items: [
               { icon: <UserMultiple size={16} className="text-neutral-50" />, label: "RR Status", page: "rr-team" },
               { icon: <Renew size={16} className="text-neutral-50" />,        label: "Release Pipeline", page: "release-pipeline" as const },
+              ...(role === "privacy" ? [] : [{ icon: <InProgress size={16} className="text-neutral-50" />, label: "Deployments", page: "deployments" as const }]),
             ],
           },
         ],
@@ -117,6 +132,7 @@ export function getSidebarContent(activeSection: string, role: UserRole, rrType:
           { icon: <Report size={16} className="text-neutral-50" />,      label: "Task Manager",  page: "rr-dev-team"   as const },
           { icon: <UserMultiple size={16} className="text-neutral-50" />, label: "My Teams",      page: "my-teams"      as const },
           { icon: <DataBase size={16} className="text-neutral-50" />,    label: "My Approvals",  page: "my-approvals"  as const },
+          { icon: <InProgress size={16} className="text-neutral-50" />,  label: "Deployments",   page: "deployments"   as const },
         ],
       },
     ];
@@ -181,6 +197,7 @@ export function getSidebarContent(activeSection: string, role: UserRole, rrType:
             { icon: <IbmSecurity size={16} className="text-neutral-50" />, label: "Admin Overview",   page: "admin-overview"  as const },
             { icon: <Renew size={16} className="text-neutral-50" />,       label: "Release Pipeline", page: "release-pipeline" as const },
             { icon: <Report size={16} className="text-neutral-50" />,      label: "RR Status",        page: "rr-team-manager"  as const },
+            { icon: <InProgress size={16} className="text-neutral-50" />,  label: "Deployments",      page: "deployments"      as const },
           ],
         },
       ],

@@ -12,6 +12,8 @@ export interface ServerRR {
   eta: string | null;
   completion: number;
   created_by: string | null;
+  created_by_name?: string | null;
+  last_edited_by_name?: string | null;
   rr_team_member: string;
   last_edited_date: string | null;
   last_edited_by: string | null;
@@ -180,7 +182,7 @@ export function toTableItem(r: ServerRR): TableRRItem {
     title: r.title,
     type: r.type,
     team: "RR Team",
-    owner: r.created_by,
+    owner: r.created_by_name ?? r.created_by,
     rrTeamMember: r.rr_team_member || "",
     status: toDisplayStatus(r.status, r.rr_team_member),
     eta: r.eta ?? "",
@@ -240,8 +242,8 @@ export function toDashboardItem(r: ServerRR): DashboardRRItem {
       { approver: "Impact Approval",                 status: "pending" },
       { approver: "Ranger Policy Approval",          status: "pending" },
     ],
-    lastEdited: { date: r.last_edited_date ?? r.created_date, by: r.last_edited_by ?? r.created_by ?? "" },
-    createdBy: r.created_by ?? "",
+    lastEdited: { date: r.last_edited_date ?? r.created_date, by: r.last_edited_by_name ?? r.created_by_name ?? r.last_edited_by ?? r.created_by ?? "" },
+    createdBy: r.created_by_name ?? r.created_by ?? "",
     createdDate: r.created_date,
     topsDeploymentInfo: r.tops_info
       ? {

@@ -169,7 +169,7 @@ export function SuperAdminPage() {
     displayId: rr.display_id ?? rr.id,
     title: rr.title,
     type: (rr.type as RRType) || "Normal RR",
-    owner: rr.created_by ?? "—",
+    owner: rr.created_by_name ?? rr.created_by ?? "—",
     rrTeamMember: rr.rr_team_member || "",
     submitted: rr.created_date ? new Date(rr.created_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—",
     privacy: "Pending Review" as PrivacyStatus,

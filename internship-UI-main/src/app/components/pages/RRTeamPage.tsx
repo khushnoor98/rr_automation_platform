@@ -49,7 +49,7 @@ export function RRTeamPage({ role, onRRClick }: RRTeamPageProps) {
     title: rr.title,
     type: rr.type,
     team: "RR Team",
-    owner: rr.created_by,
+    owner: rr.created_by_name ?? rr.created_by,
     rrTeamMember: rr.rr_team_member || "",
     status,
     eta: rr.eta ?? "",

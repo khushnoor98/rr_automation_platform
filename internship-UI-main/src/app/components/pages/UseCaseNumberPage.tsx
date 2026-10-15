@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Checkmark } from "@carbon/icons-react";
 import { font, fontSemi } from "../../styles/tokens";
-import { useUseCases, useCreateUseCase } from "../../../hooks/useRegistry";
+import { useUseCases, useCreateUseCase, useReservedNumbers, useReserveNumber, useVoidNumber } from "../../../hooks/useRegistry";
 
 const inputClass = `w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2.5 text-sm text-neutral-50 placeholder:text-neutral-600 outline-none focus:border-neutral-600 transition-colors ${font}`;
 
@@ -39,6 +39,12 @@ export function UseCaseNumberPage() {
 
   const { data: useCases = [] } = useUseCases();
   const createUseCase = useCreateUseCase();
+  const { data: reserved = [] } = useReservedNumbers("UC");
+  const reserve = useReserveNumber("UC");
+  const voidNumber = useVoidNumber("UC");
+  const [picked, setPicked] = useState<string>("");
+  // Use the picked reservation if it's still there, else the oldest one; none = assign on create.
+  const reservedNumber = reserved.find((r) => r.number === picked)?.number ?? reserved[0]?.number ?? "";
 
   const reset = () => {
     setTitle(""); setDescription(""); setBusinessVertical(""); setPlatform("");
@@ -48,6 +54,7 @@ export function UseCaseNumberPage() {
   const handleSave = () => {
     createUseCase.mutate(
       {
+        number: reservedNumber || undefined,
         title, description, acceptance_criteria: acceptanceCriteria, link,
         business_vertical: businessVertical, platform, priority,
         pdm_owner: pdmOwner, business_team: businessTeam,
@@ -96,7 +103,31 @@ export function UseCaseNumberPage() {
               className={inputClass}
             />
           </Field>
-          <p className={`text-[11px] text-neutral-600 -mt-2 ${font}`}>The use case number is assigned automatically when you create it.</p>
+          <div className={`flex items-center gap-3 flex-wrap rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3 ${font}`}>
+            <span className="text-xs text-neutral-500">Use case number</span>
+            {reservedNumber ? (
+              <>
+                {reserved.length > 1 ? (
+                  <select value={reservedNumber} onChange={(e) => setPicked(e.target.value)} className="bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-sm text-blue-400">
+                    {reserved.map((r) => <option key={r.number} value={r.number}>{r.number}</option>)}
+                  </select>
+                ) : (
+                  <span className={`text-sm text-blue-400 ${fontSemi}`}>{reservedNumber}</span>
+                )}
+                <span className="text-[11px] text-green-500">reserved for you</span>
+                <button type="button" onClick={() => voidNumber.mutate(reservedNumber)} disabled={voidNumber.isPending}
+                  className="ml-auto text-[11px] text-neutral-500 hover:text-red-400 transition-colors">Release</button>
+              </>
+            ) : (
+              <>
+                <span className="text-sm text-neutral-600">assigned when you create it</span>
+                <button type="button" onClick={() => reserve.mutate()} disabled={reserve.isPending}
+                  className="ml-auto text-[11px] text-blue-400 hover:text-blue-300 transition-colors disabled:opacity-40">
+                  {reserve.isPending ? "Reserving…" : "Reserve a number now"}
+                </button>
+              </>
+            )}
+          </div>
           <Field label="Description">
             <textarea
               placeholder="Describe the use case and its business purpose…"

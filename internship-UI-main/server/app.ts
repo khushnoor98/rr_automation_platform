@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import authRoutes  from "./routes/auth.ts";
 import registryRoutes from "./routes/registry.ts";
+import deploymentsRoutes from "./routes/deployments.ts";
 import rrRoutes    from "./routes/rrs.ts";
 import chatRoutes  from "./routes/chat.ts";
 import teamsRoutes from "./routes/teams.ts";
@@ -34,6 +35,7 @@ app.onError((err, c) => {
 });
 
 app.route("/registry", registryRoutes);
+app.route("/deployments", deploymentsRoutes);
 app.route("/auth",  authRoutes);
 app.route("/rrs",   rrRoutes);
 app.route("/rrs",   chatRoutes);

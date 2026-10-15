@@ -21,7 +21,10 @@ export interface UseCase {
   created_at: string;
 }
 
-export type UseCaseInput = Partial<Omit<UseCase, "id" | "use_case_number" | "created_by" | "created_by_name" | "created_at">> & { title: string };
+export type UseCaseInput = Partial<Omit<UseCase, "id" | "use_case_number" | "created_by" | "created_by_name" | "created_at">> & {
+  title: string;
+  number?: string;   // a UC- number reserved earlier
+};
 
 export interface ARB {
   id: string;
@@ -37,11 +40,46 @@ export interface ARB {
 }
 
 export interface ARBInput {
+  number?: string;   // an ARB- number reserved earlier
   use_case_number: string;
   name: string;
   status?: string;
   schedule_date?: string;
   data?: Record<string, unknown>;
+}
+
+// ── Number ledger: reserve a number ahead of time, release it if it isn't needed ─────────────
+
+export interface ReservedNumber {
+  id: string;
+  kind: "UC" | "ARB";
+  number: string;
+  status: "reserved" | "used" | "voided";
+  allocated_at: string;
+}
+
+export function useReservedNumbers(kind: "UC" | "ARB") {
+  return useQuery<ReservedNumber[]>({
+    queryKey: ["registry", "numbers", kind],
+    queryFn: () => apiFetch<ReservedNumber[]>(`/registry/numbers/mine?kind=${kind}`),
+  });
+}
+
+export function useReserveNumber(kind: "UC" | "ARB") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<ReservedNumber>("/registry/numbers/reserve", { method: "POST", body: JSON.stringify({ kind }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["registry", "numbers", kind] }),
+  });
+}
+
+export function useVoidNumber(kind: "UC" | "ARB") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (number: string) =>
+      apiFetch<{ ok: boolean }>(`/registry/numbers/${number}/void`, { method: "POST", body: JSON.stringify({}) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["registry", "numbers", kind] }),
+  });
 }
 
 export function useUseCases() {
@@ -56,7 +94,10 @@ export function useCreateUseCase() {
   return useMutation({
     mutationFn: (input: UseCaseInput) =>
       apiFetch<UseCase>("/registry/use-cases", { method: "POST", body: JSON.stringify(input) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["registry", "use-cases"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["registry", "use-cases"] });
+      qc.invalidateQueries({ queryKey: ["registry", "numbers"] });
+    },
   });
 }
 
@@ -72,7 +113,10 @@ export function useCreateARB() {
   return useMutation({
     mutationFn: (input: ARBInput) =>
       apiFetch<ARB>("/registry/arbs", { method: "POST", body: JSON.stringify(input) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["registry", "arbs"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["registry", "arbs"] });
+      qc.invalidateQueries({ queryKey: ["registry", "numbers"] });
+    },
   });
 }
 

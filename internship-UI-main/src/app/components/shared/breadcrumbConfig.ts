@@ -35,6 +35,7 @@ const CRUMBS: Partial<Record<PageKey, BreadcrumbItem[]>> = {
   "notifications":             [{ label: "Notifications" }],
   "rr-agent":                  [T, { label: "AI Assistant" }, { label: "RR Assistant" }],
   "rr-validation":             [T, { label: "AI Assistant" }, { label: "RR Validation" }],
+  "deployments":               [{ label: "Post-Deployment" }, { label: "Deployments" }],
 };
 
 export function getBreadcrumbs(

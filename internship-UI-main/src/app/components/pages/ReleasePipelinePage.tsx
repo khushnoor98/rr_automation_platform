@@ -194,7 +194,7 @@ function serverToRR(r: ServerRR): RR {
     displayId: r.display_id ?? r.id,
     name: r.title,
     type: (r.type as RRType) || "Normal RR",
-    owner: r.created_by ?? "",
+    owner: r.created_by_name ?? r.created_by ?? "",
     rrTeamMember: r.rr_team_member ?? "",
     submitted: r.created_date,
     privacy, tops, deploy, stage,

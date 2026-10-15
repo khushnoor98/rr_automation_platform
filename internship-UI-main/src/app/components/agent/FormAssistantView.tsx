@@ -28,7 +28,7 @@ import {
 import { DarkSelect } from "../shared/DarkSelect";
 import type { SelectOption } from "../shared/DarkSelect";
 import { font, fontSemi } from "../../styles/tokens";
-import { chatTurn } from "../../../lib/rrAgentClient";
+import { chatTurn, describeAgentError } from "../../../lib/rrAgentClient";
 import type { AssistantPage } from "../../../lib/rrAgentClient";
 import { useCreateApprovalRequest } from "../../../hooks/useApprovalRequests";
 
@@ -811,7 +811,7 @@ export function FormAssistantView({
       extracted = hasAnyField(fromAgent) ? fromAgent : undefined;
     } catch (err) {
       // Agent unreachable — degrade to the local heuristic so pasting details still works.
-      const reason = err instanceof Error ? err.message : "unknown error";
+      const reason = describeAgentError(err);
       const local = extractFields(text);
       if (hasAnyField(local)) {
         extracted = local;
