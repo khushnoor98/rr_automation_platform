@@ -1,0 +1,158 @@
+import { useEffect, useState } from "react";
+import { Add, TrashCan } from "@carbon/icons-react";
+import { useRR, useUpdateRR } from "../../../hooks/useRRs";
+import { useAttachments } from "../../../hooks/useAttachments";
+import { useDocumentContext } from "../../../hooks/useDocumentContext";
+import { FieldFlagButton } from "../pages/FieldFlagButton";
+import { TextArea, EditableTable } from "./FormPrimitives";
+import { tableHasData } from "./tableData";
+import { inputClass, labelClass, font } from "../../styles/tokens";
+
+// Shared plumbing for the Minor RR and Bug Fix documents: load what the author saved, hold edits,
+// save them (server: rr_document_sections via PATCH form_data), let reviewers flag fields — plus
+// small input components bound to a field key. The Normal RR document has its own, larger copy of
+// this wiring in RRDocumentFullPage.
+
+export function useDocumentForm(rrId?: string, mode?: "reviewer") {
+  const { data: currentRR } = useRR(rrId ?? "");
+  const updateRR = useUpdateRR();
+  const { data: files = [] } = useAttachments(rrId);
+  const { data: ctx } = useDocumentContext(rrId);
+
+  const [formData, setFormData] = useState<Record<string, string>>({});
+  const [regularisedByTops, setRegularisedByTops] = useState(false);
+  const [topsReasoning, setTopsReasoning] = useState("");
+  const [flags, setFlags] = useState<Record<string, string>>({});
+  const [loadedFor, setLoadedFor] = useState("");
+
+  // The inputs read their starting value once, when they mount, so the form must not mount until the
+  // saved content is in state. `loadedFor` flips in the same update and is part of the form's key.
+  useEffect(() => {
+    if (!currentRR) return;
+    setFormData((currentRR.form_data ?? {}) as Record<string, string>);
+    setRegularisedByTops(currentRR.regularised_by_tops ?? false);
+    setTopsReasoning(currentRR.tops_reasoning ?? "");
+    setLoadedFor(currentRR.id);
+  }, [currentRR?.id]);
+
+  const isReviewer = mode === "reviewer";
+  const set = (k: string, v: string) => setFormData((p) => ({ ...p, [k]: v }));
+  const setFlag = (k: string, comment: string) => setFlags((f) => ({ ...f, [k]: comment }));
+  const save = () => {
+    if (!rrId) return;
+    updateRR.mutate({ id: rrId, form_data: formData, regularised_by_tops: regularisedByTops, tops_reasoning: topsReasoning });
+  };
+  const flag = (key: string) => (isReviewer ? <FieldFlagButton fieldKey={key} flags={flags} onFlag={setFlag} /> : null);
+
+  return {
+    currentRR, ctx, attached: files.map((f) => f.field_key),
+    formData, set, flags, flagCount: Object.values(flags).filter(Boolean).length, flag,
+    loadedFor, isReviewer, bind: { formData, set, readOnly: isReviewer } as Bind,
+    regularisedByTops, setRegularisedByTops, topsReasoning, setTopsReasoning, save, saving: updateRR.isPending,
+  };
+}
+
+export interface Bind {
+  formData: Record<string, string>;
+  set: (k: string, v: string) => void;
+  readOnly: boolean;
+}
+
+export function BText({ bind, k, rows = 3, placeholder, minChars }: { bind: Bind; k: string; rows?: number; placeholder?: string; minChars?: number }) {
+  return (
+    <TextArea
+      placeholder={placeholder}
+      rows={rows}
+      minChars={minChars}
+      defaultValue={bind.formData[k] ?? ""}
+      readOnly={bind.readOnly}
+      onChange={(v) => bind.set(k, v)}
+    />
+  );
+}
+
+export function BInput({ bind, k, placeholder }: { bind: Bind; k: string; placeholder?: string }) {
+  return (
+    <input
+      type="text"
+      className={`${inputClass} ${bind.readOnly ? "cursor-default opacity-80" : ""}`}
+      placeholder={placeholder}
+      defaultValue={bind.formData[k] ?? ""}
+      readOnly={bind.readOnly}
+      onChange={(e) => bind.set(k, e.target.value)}
+    />
+  );
+}
+
+export function BTable({ bind, k, columns }: { bind: Bind; k: string; columns: string[] }) {
+  return <EditableTable columns={columns} readOnly={bind.readOnly} value={bind.formData[k]} onChange={(v) => bind.set(k, v)} />;
+}
+
+// An ordered list of steps, saved as a JSON array of strings under one key.
+export function BSteps({ bind, k, label, placeholder }: { bind: Bind; k: string; label: string; placeholder?: string }) {
+  const parse = (): string[] => {
+    try {
+      const v: unknown = JSON.parse(bind.formData[k] ?? "");
+      if (Array.isArray(v) && v.length) return v.map((x) => String(x ?? ""));
+    } catch { /* not saved yet */ }
+    return [""];
+  };
+  const [steps, setSteps] = useState<string[]>(parse);
+  const commit = (next: string[]) => { setSteps(next); bind.set(k, JSON.stringify(next)); };
+
+  return (
+    <div>
+      <label className={labelClass}>{label}</label>
+      <div className="flex flex-col gap-2">
+        {steps.map((step, i) => (
+          <div key={i} className="flex gap-2 items-start">
+            <span className={`text-neutral-600 text-xs mt-2.5 w-5 shrink-0 text-right ${font}`}>{i + 1}.</span>
+            <textarea
+              rows={2}
+              className={`${inputClass} flex-1 resize-none ${bind.readOnly ? "cursor-default opacity-80" : ""}`}
+              placeholder={placeholder ?? `Step ${i + 1}`}
+              value={step}
+              readOnly={bind.readOnly}
+              onChange={(e) => commit(steps.map((s, idx) => (idx === i ? e.target.value : s)))}
+            />
+            {!bind.readOnly && steps.length > 1 && (
+              <button type="button" onClick={() => commit(steps.filter((_, idx) => idx !== i))} className="mt-2 text-neutral-600 hover:text-red-400 transition-colors p-1 shrink-0">
+                <TrashCan size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        {!bind.readOnly && (
+          <button type="button" onClick={() => commit([...steps, ""])} className={`flex items-center gap-1.5 text-sm text-neutral-400 hover:text-neutral-200 transition-colors ${font} mt-1`}>
+            <Add size={14} /> Add step
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** True when a step list (JSON array of strings) has at least one non-empty step. */
+export function stepsHaveContent(value: string | undefined): boolean {
+  try {
+    const v: unknown = JSON.parse(value ?? "");
+    return Array.isArray(v) && v.some((x) => String(x ?? "").trim());
+  } catch {
+    return false;
+  }
+}
+
+/** Share of the listed required fields that are filled, as a whole percentage. */
+export function completionOf(
+  formData: Record<string, string>,
+  attached: string[],
+  req: { text?: string[]; tables?: string[]; steps?: string[]; files?: string[] },
+): number {
+  const done = [
+    ...(req.text ?? []).map((k) => !!formData[k]?.trim()),
+    ...(req.tables ?? []).map((k) => tableHasData(formData[k])),
+    ...(req.steps ?? []).map((k) => stepsHaveContent(formData[k])),
+    ...(req.files ?? []).map((k) => attached.includes(k)),
+  ];
+  return done.length ? Math.round((done.filter(Boolean).length / done.length) * 100) : 0;
+}

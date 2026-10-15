@@ -65,7 +65,7 @@ const DEFAULT_STAGES = ["rr-team", "privacy", "tops"];
 
 // §8: membership-aware. admin/rr-manager/rr-team oversee every RR by design; the creator
 // can always modify their own; anyone listed in rr_members with a resolved user_id also can.
-async function canModifyRR(user: JWTPayload, rrId: string, createdBy: string): Promise<boolean> {
+export async function canModifyRR(user: JWTPayload, rrId: string, createdBy: string): Promise<boolean> {
   if (["admin", "rr-manager", "rr-team"].includes(user.role)) return true;
   if (user.userId === createdBy) return true;
   const member = await query("SELECT 1 FROM rr_members WHERE rr_id = ? AND user_id = ?", [rrId, user.userId]);

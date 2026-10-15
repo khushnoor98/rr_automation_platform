@@ -15,7 +15,7 @@ function toPositional(sql: string): string {
 
 export async function query<T = Record<string, unknown>>(
   sql: string,
-  params: (string | number | boolean | null)[] = []
+  params: (string | number | boolean | null | Buffer)[] = []
 ): Promise<T[]> {
   // Inside a request (see middleware/auth.ts's requireAuth), every query rides the same
   // transaction-bound, identity-scoped connection so the RLS policies in

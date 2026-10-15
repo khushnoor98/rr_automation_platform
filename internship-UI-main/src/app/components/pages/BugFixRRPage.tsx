@@ -1,107 +1,67 @@
-import { useState, useEffect } from "react";
-import { Add, TrashCan } from "@carbon/icons-react";
-import { Field, SectionTabs, EditableTable, RegularisedByTopsSection } from "../shared/FormPrimitives";
+import { useState } from "react";
+import { Field, SectionTabs, CompletionBar, RegularisedByTopsSection } from "../shared/FormPrimitives";
 import { RRPageShell } from "../shared/RRPageShell";
+import { AttachmentField } from "../shared/AttachmentField";
+import { DerivedField } from "../shared/DerivedField";
+import { PrivacyChecklist } from "../shared/PrivacyChecklist";
+import { BInput, BText, BTable, BSteps, useDocumentForm, completionOf, type Bind } from "../shared/docForm";
 import { STAGES, STAGES_TOPS_REGULATED } from "./RRApprovalTypes";
-import { inputClass, labelClass, dividerClass, font, fontSemi } from "../../styles/tokens";
-import { useRR, useUpdateRR } from "../../../hooks/useRRs";
+import { dividerClass, font, fontSemi } from "../../styles/tokens";
+import type { DocumentContext } from "../../../hooks/useDocumentContext";
+import type { ServerRR } from "../../../hooks/useRRs";
 
-// ─── Step list ────────────────────────────────────────────────────────────────
-
-function StepList({ label, placeholder }: { label: string; placeholder?: string }) {
-  const [steps, setSteps] = useState([""]);
-  const add = () => setSteps((p) => [...p, ""]);
-  const remove = (i: number) => setSteps((p) => (p.length > 1 ? p.filter((_, idx) => idx !== i) : p));
-  const update = (i: number, v: string) => setSteps((p) => p.map((s, idx) => (idx === i ? v : s)));
-
-  return (
-    <div>
-      <label className={labelClass}>{label}</label>
-      <div className="flex flex-col gap-2">
-        {steps.map((step, i) => (
-          <div key={i} className="flex gap-2 items-start">
-            <span className={`text-neutral-600 text-xs mt-2.5 w-5 shrink-0 text-right ${font}`}>
-              {i + 1}.
-            </span>
-            <textarea
-              rows={2}
-              className={`${inputClass} flex-1 resize-none`}
-              placeholder={placeholder ?? `Step ${i + 1}`}
-              value={step}
-              onChange={(e) => update(i, e.target.value)}
-            />
-            {steps.length > 1 && (
-              <button
-                type="button"
-                onClick={() => remove(i)}
-                className="mt-2 text-neutral-600 hover:text-red-400 transition-colors p-1 shrink-0"
-              >
-                <TrashCan size={14} />
-              </button>
-            )}
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={add}
-          className={`flex items-center gap-1.5 text-sm text-neutral-400 hover:text-neutral-200 transition-colors ${font} mt-1`}
-        >
-          <Add size={14} /> Add step
-        </button>
-      </div>
-    </div>
-  );
-}
+// Bug Fix RR document (RR_PROCESS_MAP §5.3). Author-entered fields are saved per key, the parent use
+// case / RR number come from the RR Form, and the Infosec approval is a stored mail — it used to be a
+// self-declared "Approved / Pending / Not Required" button group with nothing behind it.
 
 const TABS = ["Bug / Task Info", "Analysis", "Impact", "Execution", "Rollback & Sanity"];
 
-// ─── Bug Fix form ─────────────────────────────────────────────────────────────
-interface BugFixFormProps {
+const REQUIRED = {
+  text: ["bug-task", "bug-problem-statement", "bug-rca", "bug-technical-fix", "bug-impacted-analysis"],
+  tables: ["bug-impacted-table"],
+  steps: ["bug-exec-steps", "bug-rollback-steps", "bug-sanity-steps"],
+  files: ["infosec-approval"],
+};
+
+interface FormProps {
+  bind: Bind;
+  flag: (key: string) => React.ReactNode;
+  attached: string[];
+  rrId?: string;
+  rr?: ServerRR;
+  ctx?: DocumentContext;
+  reviewer?: { name: string; initials: string };
   regularisedByTops: boolean;
   onRegularisedByTopsChange: (v: boolean) => void;
   topsReasoning: string;
   onTopsReasoningChange: (v: string) => void;
-  formData: Record<string, string>;
-  onFormChange: (k: string, v: string) => void;
   onSave?: () => void;
 }
 
-function BugFixForm({ regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave }: BugFixFormProps) {
-  const [infosecApproval, setInfosecApproval] = useState(formData["bug-infosec-approval"] ?? "Pending");
+function BugFixForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, onSave }: FormProps) {
   const [activeTab, setActiveTab] = useState(TABS[0]);
+  const ro = bind.readOnly;
+  const parentUseCase = ctx?.use_case ? `${ctx.use_case.use_case_number} — ${ctx.use_case.title}` : ctx?.parent.business_use_case || "";
+  const parentRR = ctx?.parent.rr_display_id ?? "";
 
   function renderTabContent() {
     switch (activeTab) {
       case "Bug / Task Info":
         return (
           <div className="flex flex-col gap-4">
-            <Field label="Bug / Task">
-              <input
-                type="text"
-                className={inputClass}
-                placeholder="Bug or task identifier / description"
-                defaultValue={formData["bug-task"] ?? ""}
-                onChange={(e) => onFormChange("bug-task", e.target.value)}
-              />
+            <Field label="Bug / Task" required flagButton={flag("bug-task")}>
+              <BInput bind={bind} k="bug-task" placeholder="Bug or task identifier / description" />
             </Field>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Parent Business Usecase Name">
-                <input
-                  type="text"
-                  className={inputClass}
-                  placeholder="e.g. Customer Risk Scoring Pipeline"
-                  defaultValue={formData["bug-parent-usecase"] ?? ""}
-                  onChange={(e) => onFormChange("bug-parent-usecase", e.target.value)}
-                />
+              <Field label="Parent Business Usecase Name" flagButton={flag("bug-parent-usecase")}>
+                <DerivedField source="RR Form → Parent Use Case" empty="No parent use case linked — pick one on the RR Form.">
+                  {parentUseCase && <p className={`text-[13px] text-neutral-100 ${font}`}>{parentUseCase}</p>}
+                </DerivedField>
               </Field>
-              <Field label="Parent RR Number">
-                <input
-                  type="text"
-                  className={inputClass}
-                  placeholder="e.g. RR-2024-0892"
-                  defaultValue={formData["bug-parent-rr"] ?? ""}
-                  onChange={(e) => onFormChange("bug-parent-rr", e.target.value)}
-                />
+              <Field label="Parent RR Number" flagButton={flag("bug-parent-rr")}>
+                <DerivedField source="RR Form → Related Work" empty="No parent RR set — add it on the RR Form (Related Work tab).">
+                  {parentRR && <p className={`text-[13px] text-neutral-100 ${font}`}>{parentRR}</p>}
+                </DerivedField>
               </Field>
             </div>
           </div>
@@ -110,41 +70,17 @@ function BugFixForm({ regularisedByTops, onRegularisedByTopsChange, topsReasonin
       case "Analysis":
         return (
           <div className="flex flex-col gap-4">
-            <Field label="Problem Statement">
-              <textarea
-                rows={3}
-                className={`${inputClass} resize-none`}
-                placeholder="Describe the problem clearly and concisely..."
-                defaultValue={formData["bug-problem-statement"] ?? ""}
-                onChange={(e) => onFormChange("bug-problem-statement", e.target.value)}
-              />
+            <Field label="Problem Statement" required flagButton={flag("bug-problem-statement")}>
+              <BText bind={bind} k="bug-problem-statement" placeholder="Describe the problem clearly and concisely..." />
             </Field>
-            <Field label="RCA (Root Cause Analysis)">
-              <textarea
-                rows={3}
-                className={`${inputClass} resize-none`}
-                placeholder="Identify the root cause of the bug..."
-                defaultValue={formData["bug-rca"] ?? ""}
-                onChange={(e) => onFormChange("bug-rca", e.target.value)}
-              />
+            <Field label="RCA (Root Cause Analysis)" required flagButton={flag("bug-rca")}>
+              <BText bind={bind} k="bug-rca" placeholder="Identify the root cause of the bug..." />
             </Field>
-            <Field label="Business Benefit">
-              <textarea
-                rows={3}
-                className={`${inputClass} resize-none`}
-                placeholder="Expected business benefit of applying this fix..."
-                defaultValue={formData["bug-business-benefit"] ?? ""}
-                onChange={(e) => onFormChange("bug-business-benefit", e.target.value)}
-              />
+            <Field label="Business Benefit" flagButton={flag("bug-business-benefit")}>
+              <BText bind={bind} k="bug-business-benefit" placeholder="Expected business benefit of applying this fix..." />
             </Field>
-            <Field label="Technical Fix Detail">
-              <textarea
-                rows={4}
-                className={`${inputClass} resize-none`}
-                placeholder="Describe the technical approach and changes being made..."
-                defaultValue={formData["bug-technical-fix"] ?? ""}
-                onChange={(e) => onFormChange("bug-technical-fix", e.target.value)}
-              />
+            <Field label="Technical Fix Detail" required flagButton={flag("bug-technical-fix")}>
+              <BText bind={bind} k="bug-technical-fix" rows={4} placeholder="Describe the technical approach and changes being made..." />
             </Field>
           </div>
         );
@@ -152,52 +88,42 @@ function BugFixForm({ regularisedByTops, onRegularisedByTopsChange, topsReasonin
       case "Impact":
         return (
           <div className="flex flex-col gap-4">
-            <Field label="Impacted Table">
-              <EditableTable columns={["Table Name", "DB / Schema", "Impact Type", "Row Estimate"]} />
+            <PrivacyChecklist
+              mode={reviewer?.initials === "PR" ? "privacy" : ro ? "reviewer" : "author"}
+              samples={bind.formData["bug-sample"]}
+              attached={attached}
+            />
+            <Field label="Impacted Table" required flagButton={flag("bug-impacted-table")}>
+              <BTable bind={bind} k="bug-impacted-table" columns={["Table Name", "DB / Schema", "Impact Type", "Row Estimate"]} />
             </Field>
-            <Field label="Sample Data">
-              <EditableTable columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} />
+            <Field label="Sample Data" flagButton={flag("bug-sample")}>
+              <BTable bind={bind} k="bug-sample" columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} />
             </Field>
-            <Field label="Impacted Analysis">
-              <textarea
-                rows={3}
-                className={`${inputClass} resize-none`}
-                placeholder="Analysis of the impact on downstream systems and pipelines..."
-                defaultValue={formData["bug-impacted-analysis"] ?? ""}
-                onChange={(e) => onFormChange("bug-impacted-analysis", e.target.value)}
-              />
+            <Field label="Impacted Analysis" required flagButton={flag("bug-impacted-analysis")}>
+              <BText bind={bind} k="bug-impacted-analysis" placeholder="Analysis of the impact on downstream systems and pipelines..." />
             </Field>
-            <Field label="Infosec Approval">
-              <div className="flex gap-2">
-                {(["Approved", "Pending", "Not Required"] as const).map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => { setInfosecApproval(opt); onFormChange("bug-infosec-approval", opt); }}
-                    className={`px-4 py-2 rounded-lg text-sm ${font} border transition-colors ${
-                      infosecApproval === opt
-                        ? "bg-blue-600 border-blue-500 text-white"
-                        : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:border-neutral-600"
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
+            <Field label="Infosec / PII Approval Mail (required for every release)" required flagButton={flag("infosec-approval")}>
+              <AttachmentField rrId={rrId} fieldKey="infosec-approval" hint="The approval mail confirming PII / Infosec sign-off · eml, msg, pdf, png, jpg" readOnly={ro} required />
             </Field>
           </div>
         );
 
       case "Execution":
         return (
-          <StepList label="Execution Steps" placeholder="Describe this execution step..." />
+          <Field label="" flagButton={flag("bug-exec-steps")}>
+            <BSteps bind={bind} k="bug-exec-steps" label="Execution Steps" placeholder="Describe this execution step..." />
+          </Field>
         );
 
       case "Rollback & Sanity":
         return (
           <div className="flex flex-col gap-6">
-            <StepList label="Rollback Steps" placeholder="Describe this rollback step..." />
-            <StepList label="Sanity Steps" placeholder="Sanity check / validation step..." />
+            <Field label="" flagButton={flag("bug-rollback-steps")}>
+              <BSteps bind={bind} k="bug-rollback-steps" label="Rollback Steps" placeholder="Describe this rollback step..." />
+            </Field>
+            <Field label="" flagButton={flag("bug-sanity-steps")}>
+              <BSteps bind={bind} k="bug-sanity-steps" label="Sanity Steps" placeholder="Sanity check / validation step..." />
+            </Field>
           </div>
         );
 
@@ -209,26 +135,24 @@ function BugFixForm({ regularisedByTops, onRegularisedByTopsChange, topsReasonin
   return (
     <div className="h-full overflow-y-auto bg-[#000000]">
       <div className="px-8 py-8">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-2">
           <div>
             <h1 className={`text-neutral-50 text-2xl font-semibold ${fontSemi}`}>
-              Bug Fix RR Document
+              {ro ? `Bug Fix Document Review${rr?.display_id ? ` — ${rr.display_id}` : ""}` : "Bug Fix RR Document"}
             </h1>
             <p className={`text-neutral-500 text-sm ${font}`}>
-              Complete the bug fix release request checklist
+              {ro ? "Reviewing the author's submission — all fields are read-only" : "Complete the bug fix release request checklist"}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={`text-[11px] font-medium px-2 py-0.5 rounded ${font} bg-yellow-900/40 text-yellow-400`}>
-              Draft
-            </span>
-            <button
-              onClick={onSave}
-              className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} bg-blue-600`}
-            >
+          {!ro && (
+            <button onClick={onSave} className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} shrink-0 bg-blue-600`}>
               Save
             </button>
-          </div>
+          )}
+        </div>
+
+        <div className="mt-4 mb-4">
+          <CompletionBar pct={completionOf(bind.formData, attached, REQUIRED)} />
         </div>
 
         <div className="mb-6">
@@ -239,7 +163,7 @@ function BugFixForm({ regularisedByTops, onRegularisedByTopsChange, topsReasonin
 
         {renderTabContent()}
 
-        {activeTab === TABS[0] && (
+        {activeTab === TABS[0] && !ro && (
           <RegularisedByTopsSection
             value={regularisedByTops}
             onChange={onRegularisedByTopsChange}
@@ -254,28 +178,10 @@ function BugFixForm({ regularisedByTops, onRegularisedByTopsChange, topsReasonin
   );
 }
 
-// ─── Main export ──────────────────────────────────────────────────────────────
+// ─── Main export ─────────────────────────────────────────────────────
 export function BugFixRRPage({ rrId, mode, reviewer }: { rrId?: string; mode?: "reviewer"; reviewer?: { name: string; initials: string } } = {}) {
-  const [regularisedByTops, setRegularisedByTops] = useState(false);
-  const [topsReasoning, setTopsReasoning] = useState("");
-  const [formData, setFormData] = useState<Record<string, string>>({});
-  const stages = regularisedByTops ? STAGES_TOPS_REGULATED : STAGES;
-
-  const { data: currentRR } = useRR(rrId ?? "");
-  const updateRR = useUpdateRR();
-
-  useEffect(() => {
-    if (currentRR?.form_data) setFormData(currentRR.form_data as Record<string, string>);
-    if (currentRR) {
-      setRegularisedByTops(currentRR.regularised_by_tops ?? false);
-      setTopsReasoning(currentRR.tops_reasoning ?? "");
-    }
-  }, [currentRR?.id]);
-
-  function handleSave() {
-    if (!rrId) return;
-    updateRR.mutate({ id: rrId, form_data: formData, regularised_by_tops: regularisedByTops, tops_reasoning: topsReasoning });
-  }
+  const d = useDocumentForm(rrId, mode);
+  const stages = d.regularisedByTops ? STAGES_TOPS_REGULATED : STAGES;
 
   return (
     <RRPageShell
@@ -283,17 +189,24 @@ export function BugFixRRPage({ rrId, mode, reviewer }: { rrId?: string; mode?: "
       summary={{ documentType: "Bug Fix RR", title: "Bug Fix Document" }}
       mode={mode}
       reviewer={reviewer}
+      flagCount={d.flagCount}
+      flags={d.flags}
       rrId={rrId}
     >
       <BugFixForm
-        key={currentRR ? rrId + "-loaded" : rrId ?? "new"}
-        regularisedByTops={regularisedByTops}
-        onRegularisedByTopsChange={setRegularisedByTops}
-        topsReasoning={topsReasoning}
-        onTopsReasoningChange={setTopsReasoning}
-        formData={formData}
-        onFormChange={(k, v) => setFormData((p) => ({ ...p, [k]: v }))}
-        onSave={handleSave}
+        key={`${rrId ?? "new"}-${d.loadedFor}`}
+        bind={d.bind}
+        flag={d.flag}
+        attached={d.attached}
+        rrId={rrId}
+        rr={d.currentRR}
+        ctx={d.ctx}
+        reviewer={reviewer}
+        regularisedByTops={d.regularisedByTops}
+        onRegularisedByTopsChange={d.setRegularisedByTops}
+        topsReasoning={d.topsReasoning}
+        onTopsReasoningChange={d.setTopsReasoning}
+        onSave={d.save}
       />
     </RRPageShell>
   );

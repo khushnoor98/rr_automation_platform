@@ -23,12 +23,18 @@ Audited 2026-10-15 against code, test runs, and the live Databricks workspace; u
 - [x] Agent pre-check relabelled (not "approved"), one entry per stage on re-runs
 - [x] Creator shown by name, not UUID; agent errors no longer paste HTML into chat; agent proxy no longer cuts streams at 60s
 - [x] Demo users have emails (`<username>@rrportal.demo`) so team members link to logins (found by the e2e run)
+- [x] RR Document is saved and shown to reviewers (all three types); the canned reviewer text, fake approvals and fake test rows are gone
+- [x] File uploads are real (DFD, test screenshots, Infosec approval mail #38, retention approval): stored per RR, viewed by reviewers
+- [x] "Automated" fields derived from real data (source owner / approval, parent RR / use case, business approval) or honest manual entries
+- [x] Privacy gets a live panel: PII scan, approval mail present, retention rule — and the author sees it as a pre-check
+- [x] Minor RR and Bug Fix documents: saved, read-only for reviewers, with flag buttons
 
 ## 2. Verification status
 
-- [x] Frontend `tsc` clean, 29 unit tests; rr-agent 24 tests; server typechecks
+- [x] Frontend `tsc` clean, 48 unit tests; rr-agent 24 tests; server typechecks
 - [x] Ledger concurrency on the live DB: 20 simultaneous allocations -> 20 unique; rollback does not burn a number
-- [x] In-process end-to-end run against Lakebase through the real routes as each of 7 roles: reserve -> create use case/ARB -> RR form -> submit -> 3 approvals -> deploy -> 5 follow-up steps -> notifications (script cleans up after itself)
+- [x] In-process end-to-end run against Lakebase through the real routes as each of 7 roles — 61 checks: numbers, registry, RR form, document + files, derived facts, Minor/Bug Fix documents, 3 approvals, deploy, 5 follow-up steps, notifications (cleans up only what it creates)
+- [x] Attachment routes: 17 checks (type/size/magic-byte refusals, replace, reviewer read-only, cascade delete)
 - [ ] Not yet verified in the browser: the new pages (Use Case, ARB, Deployments, team editor) after deploy
 - [ ] Playwright e2e suite (6 specs) not run
 

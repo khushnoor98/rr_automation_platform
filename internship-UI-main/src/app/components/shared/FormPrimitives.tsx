@@ -2,12 +2,11 @@
 // Shared presentational building blocks for all RR document forms.
 // Import from here to avoid copy-pasting primitives across page files.
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { parseTableRows } from "./tableData";
 import {
   Add,
   TrashCan,
-  CloudUpload,
   CheckmarkFilled,
   Warning,
   ChevronUp,
@@ -176,36 +175,6 @@ export function FormSectionHeader({
   );
 }
 
-// ─── Automated field ──────────────────────────────────────────────────────────
-// Shows a read-only value that was populated by an automated system.
-// When no value is provided, hint is shown in muted italic style.
-
-interface AutomatedFieldProps {
-  hint: string;
-  value?: string;
-  timestamp?: string;
-}
-
-export function AutomatedField({ hint, value, timestamp }: AutomatedFieldProps) {
-  return (
-    <div className="w-full bg-neutral-900/60 border border-neutral-800 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3">
-      <div className="flex flex-col gap-0.5 min-w-0">
-        <span
-          className={`text-sm ${value ? "text-neutral-400" : "text-neutral-600 italic"} ${font} truncate`}
-        >
-          {value ?? hint}
-        </span>
-        {timestamp && (
-          <span className={`text-[11px] text-neutral-600 ${font}`}>{timestamp}</span>
-        )}
-      </div>
-      <span className={`text-[11px] font-medium px-2 py-0.5 rounded bg-green-900/40 text-green-400 shrink-0 ${font}`}>
-        Automated
-      </span>
-    </div>
-  );
-}
-
 // ─── Text area with optional character-count validation ───────────────────────
 
 interface TextAreaProps {
@@ -332,83 +301,6 @@ export function EditableTable({
           Add row
         </button>
       )}
-    </div>
-  );
-}
-
-// ─── Upload zone ──────────────────────────────────────────────────────────────
-
-export function UploadZone({ label, hint }: { label: string; hint: string }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  return (
-    <div
-      className="border border-dashed border-neutral-700 rounded-lg p-5 flex flex-col items-center gap-2 hover:border-neutral-500 transition-colors cursor-pointer bg-neutral-900/40"
-      onClick={() => inputRef.current?.click()}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        const f = e.dataTransfer.files[0];
-        if (f) setFileName(f.name);
-      }}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        className="hidden"
-        onChange={(e) => e.target.files?.[0] && setFileName(e.target.files[0].name)}
-      />
-      <CloudUpload size={20} className="text-neutral-500" />
-      {fileName ? (
-        <p className={`text-[13px] text-neutral-300 ${font}`}>{fileName}</p>
-      ) : (
-        <>
-          <p className={`text-[13px] text-blue-400 ${font}`}>{label}</p>
-          <p className={`text-[11px] text-neutral-600 ${font}`}>{hint}</p>
-        </>
-      )}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          inputRef.current?.click();
-        }}
-        className={`mt-1 px-4 py-1.5 rounded-lg text-[12px] font-medium text-white ${font} bg-blue-600`}
-      >
-        Browse Files
-      </button>
-    </div>
-  );
-}
-
-// ─── Screenshot upload card ───────────────────────────────────────────────────
-
-export function ScreenshotCard({ label, hint }: { label: string; hint: string }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  return (
-    <div className="border border-neutral-800 rounded-xl p-4 flex flex-col items-center gap-2 bg-neutral-900 hover:border-neutral-700 transition-colors">
-      <div className="w-full aspect-video bg-neutral-800 rounded-lg flex items-center justify-center mb-1">
-        {fileName ? (
-          <CheckmarkFilled size={20} className="text-green-400" />
-        ) : (
-          <div className="w-8 h-8 bg-neutral-700 rounded" />
-        )}
-      </div>
-      <p className={`text-[12px] font-medium text-neutral-50 ${font} text-center`}>{label}</p>
-      <p className={`text-[11px] text-neutral-500 ${font} text-center`}>{hint}</p>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => e.target.files?.[0] && setFileName(e.target.files[0].name)}
-      />
-      <button
-        onClick={() => inputRef.current?.click()}
-        className={`px-4 py-1.5 rounded-lg text-[12px] font-medium text-white ${font} bg-blue-600`}
-      >
-        Upload
-      </button>
     </div>
   );
 }

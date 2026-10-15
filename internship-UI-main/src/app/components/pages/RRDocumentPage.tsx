@@ -2,16 +2,17 @@ import { useState } from "react";
 import { Add, TrashCan } from "@carbon/icons-react";
 import {
   Field,
-  AutomatedField,
   TextArea,
   EditableTable,
-  UploadZone,
-  ScreenshotCard,
 } from "../shared/FormPrimitives";
 import { FieldFlagButton } from "./FieldFlagButton";
 import { inputClass, labelClass, dividerClass, font } from "../../styles/tokens";
 import type { FieldToValidate } from "../shared/validation";
 import { tableHasData } from "../shared/tableData";
+import { AttachmentField } from "../shared/AttachmentField";
+import { DerivedField, StatusChip } from "../shared/DerivedField";
+import { useDocumentContext } from "../../../hooks/useDocumentContext";
+import { useAttachments } from "../../../hooks/useAttachments";
 
 // ─── Execution step field ─────────────────────────────────────────────────────
 // Local to this file — used only by SectionContent's "execution-steps" case.
@@ -52,6 +53,27 @@ function StepField({
   );
 }
 
+// Shows whether the Infosec / PII approval mail has actually been attached (it lives on the Infosec tab).
+function InfosecMailStatus({ rrId }: { rrId?: string }) {
+  const { data: files = [] } = useAttachments(rrId);
+  const mail = files.find((f) => f.field_key === "infosec-approval");
+  return (
+    <DerivedField source="Infosec tab → approval mail" empty="">
+      {mail ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className={`text-[13px] text-neutral-100 truncate ${font}`}>{mail.file_name}</span>
+          <StatusChip status="Approved" />
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <span className={`text-[13px] text-neutral-500 ${font}`}>No approval mail attached yet.</span>
+          <StatusChip status="Pending" />
+        </div>
+      )}
+    </DerivedField>
+  );
+}
+
 // ─── Section content map ──────────────────────────────────────────────────────
 export const SECTION_META: Record<string, { title: string; subtitle: string }> = {
   introduction:        { title: "Introduction",       subtitle: "Business context, scope, and component details" },
@@ -71,9 +93,12 @@ interface SectionContentProps {
   onFlag?: (key: string, comment: string) => void;
   formData?: Record<string, string>;
   onFormChange?: (key: string, v: string) => void;
+  rrId?: string;
 }
 
-export function SectionContent({ section, reviewerMode, flags = {}, onFlag, formData, onFormChange }: SectionContentProps) {
+export function SectionContent({ section, reviewerMode, flags = {}, onFlag, formData, onFormChange, rrId }: SectionContentProps) {
+  const { data: ctx } = useDocumentContext(rrId);
+  const owners = [...new Set((ctx?.sources ?? []).map((s) => s.owner).filter((o): o is string => !!o))];
   const flag = (key: string) =>
     reviewerMode && onFlag ? (
       <FieldFlagButton fieldKey={key} flags={flags} onFlag={onFlag} />
@@ -153,13 +178,35 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
       return (
         <div className="flex flex-col gap-4">
           <Field label="Source Information Owner" flagButton={flag("tbl-owner")}>
-            <AutomatedField hint="Auto-filled from CMDB system registry" />
+            <DerivedField source="Approvals → Source Approval" empty="No source owner recorded yet — list the source tables under Approvals → Source Approval.">
+              {owners.length > 0 && <p className={`text-[13px] text-neutral-100 ${font}`}>{owners.join(", ")}</p>}
+            </DerivedField>
           </Field>
           <Field label="Source Approval" flagButton={flag("tbl-src-approval")}>
-            <AutomatedField hint="Auto-populated after owner sign-off workflow" />
+            <DerivedField source="Approvals → Source Approval" empty="No source tables are listed for this RR yet.">
+              {ctx && ctx.sources.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  {ctx.sources.map((s) => (
+                    <div key={s.path} className="flex items-center justify-between gap-3">
+                      <span className={`text-[13px] text-neutral-100 truncate ${font}`}>{s.path}</span>
+                      <StatusChip status={s.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </DerivedField>
           </Field>
           <Field label="Connectivity Information" flagButton={flag("tbl-connectivity")}>
-            <AutomatedField hint="Auto-fetched: host, port, credentials from vault" />
+            <TextArea
+              placeholder="Host, port and where the credentials are held. JIBDL source → write NA."
+              rows={2}
+              defaultValue={formData?.["tbl-connectivity"] ?? ""}
+              readOnly={reviewerMode}
+              onChange={(v) => onFormChange?.("tbl-connectivity", v)}
+            />
+            <div className="mt-2">
+              <AttachmentField rrId={rrId} fieldKey="tbl-connectivity-confirm" label="TOPS confirmation" hint="Required for any source other than JIBDL" readOnly={reviewerMode} />
+            </div>
           </Field>
           <div className={dividerClass} />
           <Field label="Source Table Name" flagButton={flag("tbl-src-name")}>
@@ -193,6 +240,30 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
               onChange={(v) => onFormChange?.("tbl-retention", v)}
             />
           </Field>
+          <Field label="Retention over 1 year?" flagButton={flag("tbl-retention-gt1y")}>
+            <div className="flex gap-2">
+              {["Yes", "No"].map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={reviewerMode}
+                  onClick={() => onFormChange?.("tbl-retention-gt1y", opt)}
+                  className={`px-4 py-1.5 rounded-lg text-xs border transition-colors ${font} ${
+                    formData?.["tbl-retention-gt1y"] === opt
+                      ? "bg-blue-600 border-blue-600 text-white"
+                      : "bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-600"
+                  } ${reviewerMode ? "cursor-default" : ""}`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </Field>
+          {formData?.["tbl-retention-gt1y"] === "Yes" && (
+            <Field label="Retention approval mail" flagButton={flag("retention-approval")}>
+              <AttachmentField rrId={rrId} fieldKey="retention-approval" hint="Retention beyond 1 year needs its approval mail attached" readOnly={reviewerMode} required />
+            </Field>
+          )}
           <Field label="ARB Detail" flagButton={flag("tbl-arb")}>
             <TextArea
               placeholder="Architecture Review Board submission reference and approval date..."
@@ -208,7 +279,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
       return (
         <div className="flex flex-col gap-4">
           <Field label="DFD Diagram" flagButton={flag("dfd-diagram")}>
-            <UploadZone label="Upload DFD Diagram" hint="Drag & drop your DFD image or click to browse · PNG, JPG, PDF accepted" />
+            <AttachmentField rrId={rrId} fieldKey="dfd-diagram" hint="PNG, JPG or PDF · up to 8 MB" readOnly={reviewerMode} />
           </Field>
           <div className={dividerClass} />
           <Field label="Reference Data" flagButton={flag("dfd-ref")}>
@@ -221,7 +292,13 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
       return (
         <div className="flex flex-col gap-4">
           <Field label="Business End Users" flagButton={flag("dlv-users")}>
-            <AutomatedField hint="Auto-populated from AD directory and ITSM user registry" />
+            <TextArea
+              placeholder="Who uses this data — teams, roles, or distribution lists."
+              rows={2}
+              defaultValue={formData?.["dlv-users"] ?? ""}
+              readOnly={reviewerMode}
+              onChange={(v) => onFormChange?.("dlv-users", v)}
+            />
           </Field>
           <Field label="Dashboards & Reports Currently Running" flagButton={flag("dlv-dashboards")}>
             <TextArea
@@ -264,10 +341,16 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <StepField num={13} label="Data Migration"              hint="Historical data migration approach and cutover plan..." value={formData?.["exec-13"]} onChange={(v) => onFormChange?.("exec-13", v)} readOnly={reviewerMode} />
           <div className={dividerClass} />
           <Field label="Infosec Approval" flagButton={flag("exec-infosec")}>
-            <AutomatedField hint="Auto-populated after security review workflow completion" />
+            <InfosecMailStatus rrId={rrId} />
           </Field>
           <Field label="Ranger Policies" flagButton={flag("exec-ranger")}>
-            <AutomatedField hint="Auto-fetched from Ranger admin API after policy creation" />
+            <TextArea
+              placeholder="Ranger policies created for this release — names or links."
+              rows={2}
+              defaultValue={formData?.["exec-ranger"] ?? ""}
+              readOnly={reviewerMode}
+              onChange={(v) => onFormChange?.("exec-ranger", v)}
+            />
           </Field>
           <StepField num={16} label="Reprocess Failed Job" hint="Commands and runbook for reprocessing failed Airflow jobs..." value={formData?.["exec-16"]} onChange={(v) => onFormChange?.("exec-16", v)} readOnly={reviewerMode} />
         </div>
@@ -277,10 +360,10 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
       return (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-4 gap-3">
-            <ScreenshotCard label="Dev Test Screenshot"        hint="Upload dev test run output" />
-            <ScreenshotCard label="Dr. Elephant (Tuning Tool)" hint="Upload Spark tuning screenshot" />
-            <ScreenshotCard label="Airflow Screenshot"         hint="Upload DAG run status" />
-            <ScreenshotCard label="Test Results Overview"      hint="Upload summary screenshot" />
+            <AttachmentField rrId={rrId} fieldKey="test-screenshot-dev"      variant="card" label="Dev Test Screenshot"        hint="Dev test run output" readOnly={reviewerMode} />
+            <AttachmentField rrId={rrId} fieldKey="test-screenshot-tuning"   variant="card" label="Dr. Elephant (Tuning Tool)" hint="Spark tuning screenshot" readOnly={reviewerMode} />
+            <AttachmentField rrId={rrId} fieldKey="test-screenshot-airflow"  variant="card" label="Airflow Screenshot"         hint="DAG run status" readOnly={reviewerMode} />
+            <AttachmentField rrId={rrId} fieldKey="test-screenshot-overview" variant="card" label="Test Results Overview"      hint="Summary screenshot" readOnly={reviewerMode} required />
           </div>
           <Field label="Dev Test Statistics" flagButton={flag("test-stats")}>
             <EditableTable
@@ -298,6 +381,10 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
         <div className="flex flex-col gap-4">
           <Field label="Sample Data" flagButton={flag("infosec-sample")}>
             <EditableTable columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} value={formData?.["infosec-sample"]} onChange={(v) => onFormChange?.("infosec-sample", v)} />
+          </Field>
+          <div className={dividerClass} />
+          <Field label="Infosec / PII Approval Mail (required for every release)" flagButton={flag("infosec-approval")}>
+            <AttachmentField rrId={rrId} fieldKey="infosec-approval" hint="The approval mail confirming PII / Infosec sign-off · eml, msg, pdf, png, jpg" readOnly={reviewerMode} required />
           </Field>
           <div className={dividerClass} />
           <Field label="Data Dictionary" flagButton={flag("infosec-dict")}>
@@ -319,11 +406,11 @@ function baseValidationFields(section: string): FieldToValidate[] {
   switch (section) {
     case "introduction":
       return [
-        { key: "intro-brief", label: "Business / Use Case Requirement Brief", kind: "text", value: "Migrate customer transaction data to the new lakehouse architecture for faster downstream analytics and SLA compliance." },
-        { key: "intro-desc", label: "Business Description of Change", kind: "text", value: "Refactor the nightly ETL pipeline (CUST_TXNS_DAILY) to read from Oracle DB2 via JDBC and write Parquet to HDFS zone /data/curated/cust_transactions/." },
-        { key: "intro-benefits", label: "Business Benefits", kind: "text", value: "30% reduction in query latency; meets new T+1 SLA requirement; removes dependency on legacy Oracle warehouse." },
+        { key: "intro-brief", label: "Business / Use Case Requirement Brief", kind: "text" },
+        { key: "intro-desc", label: "Business Description of Change", kind: "text" },
+        { key: "intro-benefits", label: "Business Benefits", kind: "text" },
         { key: "intro-kpis", label: "List of KPIs", kind: "table" },
-        { key: "intro-scope", label: "Purpose and Scope", kind: "text", value: "In scope: CUST_TXNS_DAILY pipeline, Oracle source, HDFS target. Out of scope: downstream Hive views (separate RR)." },
+        { key: "intro-scope", label: "Purpose and Scope", kind: "text" },
         { key: "intro-components", label: "Details of Components Used", kind: "table" },
         { key: "intro-scripts", label: "Checklist – Scripts", kind: "table" },
         { key: "intro-dag", label: "Checklist – Deployment & DAG Files", kind: "table" },
@@ -338,9 +425,9 @@ function baseValidationFields(section: string): FieldToValidate[] {
 
     case "table-information":
       return [
-        { key: "tbl-owner", label: "Source Information Owner", kind: "automated" },
-        { key: "tbl-src-approval", label: "Source Approval", kind: "automated" },
-        { key: "tbl-connectivity", label: "Connectivity Information", kind: "automated" },
+        { key: "tbl-owner", label: "Source Information Owner", kind: "short" },
+        { key: "tbl-src-approval", label: "Source Approval", kind: "short" },
+        { key: "tbl-connectivity", label: "Connectivity Information", kind: "text", minLength: 2 },
         { key: "tbl-src-name", label: "Source Table Name", kind: "table" },
         { key: "tbl-final-name", label: "Final / Intermediate Table Name & Description", kind: "table" },
         { key: "tbl-job-mapping", label: "Job Mapping", kind: "table" },
@@ -348,8 +435,10 @@ function baseValidationFields(section: string): FieldToValidate[] {
         { key: "tbl-sample", label: "Final / Intermediate Table Sample", kind: "table" },
         { key: "tbl-sample-data", label: "Sample Data", kind: "table", required: false },
         { key: "tbl-freq", label: "Final / Intermediate Table Data Frequency", kind: "table", required: false },
-        { key: "tbl-retention", label: "Retention Period", kind: "text", value: "Hot: 90 days (HDFS curated zone). Cold: 1 year (archival S3). Deletion: automated after 3 years per data governance policy DG-2024-07." },
-        { key: "tbl-arb", label: "ARB Detail", kind: "text", value: "ARB submission ARB-2024-0419 approved 2024-10-12. Reference ticket: ARCH-8821." },
+        { key: "tbl-retention-gt1y", label: "Retention over 1 year?", kind: "short" },
+        { key: "retention-approval", label: "Retention approval mail", kind: "upload", required: false },
+        { key: "tbl-retention", label: "Retention Period", kind: "text" },
+        { key: "tbl-arb", label: "ARB Detail", kind: "text" },
       ];
 
     case "dfd":
@@ -360,10 +449,10 @@ function baseValidationFields(section: string): FieldToValidate[] {
 
     case "delivery-checklist":
       return [
-        { key: "dlv-users", label: "Business End Users", kind: "automated" },
-        { key: "dlv-dashboards", label: "Dashboards & Reports Currently Running", kind: "text", value: "CUST_TXNS_DAILY Tableau report (stakeholders: Finance, Analytics); Looker dashboard LP-112 (refresh every 4h)." },
+        { key: "dlv-users", label: "Business End Users", kind: "text", minLength: 3 },
+        { key: "dlv-dashboards", label: "Dashboards & Reports Currently Running", kind: "text" },
         { key: "dlv-recon", label: "Reconciliation Control Logs", kind: "table" },
-        { key: "dlv-impact", label: "Impact Analysis", kind: "text", value: "Downstream Hive views (VIEW_CUST_DAILY, VIEW_CUST_MONTHLY) will need partition refresh after cutover. No schema-breaking changes. Data lineage updated in Collibra." },
+        { key: "dlv-impact", label: "Impact Analysis", kind: "text" },
       ];
 
     case "execution-steps":
@@ -381,8 +470,8 @@ function baseValidationFields(section: string): FieldToValidate[] {
         { key: "exec-11", label: "11. Sanity Steps", kind: "status", status: "pass" },
         { key: "exec-12", label: "12. Rollback Steps", kind: "status", status: "fail" },
         { key: "exec-13", label: "13. Data Migration", kind: "status", status: "pass" },
-        { key: "exec-infosec", label: "Infosec Approval", kind: "automated" },
-        { key: "exec-ranger", label: "Ranger Policies", kind: "automated" },
+        { key: "exec-infosec", label: "Infosec Approval", kind: "short" },
+        { key: "exec-ranger", label: "Ranger Policies", kind: "text", required: false },
         { key: "exec-16", label: "16. Reprocess Failed Job", kind: "status", required: false },
       ];
 
@@ -398,6 +487,7 @@ function baseValidationFields(section: string): FieldToValidate[] {
     case "infosec":
       return [
         { key: "infosec-sample", label: "Sample Data", kind: "table" },
+        { key: "infosec-approval", label: "Infosec / PII Approval Mail", kind: "upload" },
         { key: "infosec-dict", label: "Data Dictionary", kind: "table" },
       ];
 
@@ -410,15 +500,28 @@ function baseValidationFields(section: string): FieldToValidate[] {
 // whether any cell has text, and the execution steps (which used to carry hard-coded
 // pass/fail badges) the same way.
 const TABLE_STEPS = new Set(["exec-2", "exec-10"]);
+// Fields whose value is derived from other portal data, not typed (see useDocumentContext).
+const DERIVED_KEYS: Record<string, true> = { "tbl-owner": true, "tbl-src-approval": true, "exec-infosec": true };
 
-export function getSectionValidationFields(section: string, formData: Record<string, string> = {}): FieldToValidate[] {
+export function getSectionValidationFields(
+  section: string,
+  formData: Record<string, string> = {},
+  attached: string[] = [],
+  derived: Record<string, string> = {},
+): FieldToValidate[] {
   return baseValidationFields(section).map((f): FieldToValidate => {
     const v = formData[f.key];
+    if (f.key in DERIVED_KEYS) return { ...f, kind: "short", value: derived[f.key] ?? "" };
+    if (f.kind === "upload") {
+      // required only when the question that triggers it was answered Yes
+      const required = f.key === "retention-approval" ? formData["tbl-retention-gt1y"] === "Yes" : f.required;
+      return { ...f, required, value: attached.includes(f.key) ? "file" : "" };
+    }
     if (f.kind === "table" || (f.kind === "status" && TABLE_STEPS.has(f.key))) {
       return { ...f, kind: "table", value: tableHasData(v) ? "rows" : "" };
     }
     if (f.kind === "status") return { ...f, kind: "text", status: undefined, value: v ?? "", minLength: 1 };
-    if (f.kind === "text" || f.kind === "short") return { ...f, value: v ?? f.value };
+    if (f.kind === "text" || f.kind === "short") return { ...f, value: v ?? "" };
     return f;
   });
 }
