@@ -284,6 +284,17 @@ def _make_llm():
     )
 
 
+def _merge_stages(old: list[dict] | None, new: list[dict] | None) -> list[dict]:
+    """Reducer for approval_stages: keep one entry per stage name, latest result wins.
+
+    This used to be operator.add, which appended three more entries every time a draft finished
+    on the same (now durable) thread, so a re-run listed Privacy / RR Team / TOPs several times."""
+    merged: dict[str, dict] = {s["name"]: s for s in (old or [])}
+    for s in new or []:
+        merged[s["name"]] = s
+    return list(merged.values())
+
+
 class RRState(TypedDict):
     brief: str
     repo_ref: str
@@ -295,7 +306,7 @@ class RRState(TypedDict):
     compact_count: int
     context_docs: list[dict]
     duplicate_rrs: list[dict]
-    approval_stages: Annotated[list[dict], operator.add]
+    approval_stages: Annotated[list[dict], _merge_stages]
 
 
 def _parse_cards(raw: dict) -> list[dict]:
@@ -523,18 +534,18 @@ def privacy_stage_node(state: RRState) -> dict:
     sensitive = any(term in use_case for term in ("pii", "personal", "customer data", "ssn"))
     safeguarded = any(term in use_case for term in ("anonymiz", "mask", "pseudonymiz"))
     flagged = sensitive and not safeguarded
-    return {"approval_stages": [{"name": "Privacy", "state": "flagged" if flagged else "approved"}]}
+    return {"approval_stages": [{"name": "Privacy", "state": "flagged" if flagged else "looks_ok"}]}
 
 
 def rr_team_stage_node(state: RRState) -> dict:
     # All 5 sections were already accepted by the reviewer to reach this stage.
-    return {"approval_stages": [{"name": "RR Team", "state": "approved"}]}
+    return {"approval_stages": [{"name": "RR Team", "state": "looks_ok"}]}
 
 
 def tops_stage_node(state: RRState) -> dict:
     deployment_type = _field_value(state["cards"], "deployment", "deployment_type").lower()
     flagged = "automated" not in deployment_type
-    return {"approval_stages": [{"name": "TOPs", "state": "flagged" if flagged else "approved"}]}
+    return {"approval_stages": [{"name": "TOPs", "state": "flagged" if flagged else "looks_ok"}]}
 
 
 def compact_node(state: RRState) -> dict:

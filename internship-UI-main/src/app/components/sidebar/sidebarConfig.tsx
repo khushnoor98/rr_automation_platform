@@ -15,16 +15,21 @@ import {
 } from "@carbon/icons-react";
 import type { SidebarContent, UserRole, RRType } from "./types";
 
+// Process steps 1a/1b: the Use Case and (Normal RR only) its ARB are created before the RR Form,
+// by either Developer or PDM, then picked from the registry on the form. Minor / Bug Fix link an
+// existing parent use case instead, so they get no creation pages.
 function getIdentifierChildren(role: "developer" | "pdm", rrType: RRType) {
   const compact = rrType === "minor" || rrType === "bug-fix";
-  if (role === "developer") {
-    return compact
-      ? [{ label: "User Story ID", page: "user-story" as const }]
-      : [{ label: "User Story ID", page: "user-story" as const }, { label: "ARB Number", page: "arb-number" as const }];
-  }
+  const own = role === "developer"
+    ? { label: "User Story ID", page: "user-story" as const }
+    : { label: "Feature ID", page: "feature-id" as const };
   return compact
-    ? [{ label: "Feature ID", page: "feature-id" as const }]
-    : [{ label: "Feature ID", page: "feature-id" as const }, { label: "Use Case Number", page: "use-case-number" as const }];
+    ? [own]
+    : [
+        own,
+        { label: "Use Case Number", page: "use-case-number" as const },
+        { label: "ARB Number", page: "arb-number" as const },
+      ];
 }
 
 function getApprovalChildren(role: "developer" | "pdm") {

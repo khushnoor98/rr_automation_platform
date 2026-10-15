@@ -18,6 +18,7 @@ import { inputClass, dividerClass, font, fontSemi } from "../../styles/tokens";
 
 import type { RRSubmissionData } from "../../types/rrTypes";
 import { useRR, useUpdateRR, useCreateRR, useSubmitRR } from "../../../hooks/useRRs";
+import { useUseCases, useARBs } from "../../../hooks/useRegistry";
 export type { RRSubmissionData };
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -70,6 +71,22 @@ function RRFormInner({
   const [featureId, setFeatureId] = useState(str("featureId"));
   const [taskId, setTaskId] = useState(str("taskId"));
   const [arbNumber, setArbNumber] = useState(str("arbNumber"));
+  const [useCaseNumber, setUseCaseNumber] = useState(str("useCaseNumber"));
+
+  // Use Case / ARB come from the registry (created beforehand under Identifiers), never typed.
+  // Normal RR: its own use case + ARB. Minor / Bug Fix: a parent use case, no ARB.
+  const { data: registryUseCases = [] } = useUseCases();
+  const { data: registryARBs = [] } = useARBs();
+  const useCaseOptions: SelectOption[] = [
+    { value: "", label: "— None —" },
+    ...registryUseCases.map((u) => ({ value: u.use_case_number, label: `${u.use_case_number} — ${u.title}` })),
+  ];
+  const arbOptions: SelectOption[] = [
+    { value: "", label: "— None —" },
+    ...registryARBs
+      .filter((a) => !useCaseNumber || a.use_case_number === useCaseNumber)
+      .map((a) => ({ value: a.arb_number, label: `${a.arb_number} — ${a.name}` })),
+  ];
   const [useCases, setUseCases] = useState<BusinessUseCase[]>(() =>
     Array.isArray(d?.useCases) && (d.useCases as BusinessUseCase[]).length
       ? (d.useCases as BusinessUseCase[])
@@ -163,7 +180,8 @@ function RRFormInner({
           { key: "userStoryId", label: "User Story ID", kind: "short", value: userStoryId, required: false },
           { key: "featureId", label: "Feature ID", kind: "short", value: featureId, required: false },
           { key: "taskId", label: "Task ID", kind: "short", value: taskId, required: false },
-          { key: "arbNumber", label: "ARB Number", kind: "short", value: arbNumber, required: false },
+          { key: "useCaseNumber", label: isMinorOrBug ? "Parent Use Case" : "Use Case", kind: "short", value: useCaseNumber, required: false },
+          ...(isMinorOrBug ? [] : [{ key: "arbNumber", label: "ARB Number", kind: "short" as const, value: arbNumber, required: false }]),
         ];
 
       case "Use Cases":
@@ -265,10 +283,21 @@ function RRFormInner({
               <Field label="Task ID" flagButton={flag("taskId")}>
                 <input type="text" className={inputClass} placeholder="Enter task ID" value={taskId} readOnly={isReviewer} onChange={isReviewer ? undefined : (e) => setTaskId(e.target.value)} />
               </Field>
-              <Field label="ARB Number" flagButton={flag("arbNumber")}>
-                <input type="text" className={inputClass} placeholder="Enter ARB number" value={arbNumber} readOnly={isReviewer} onChange={isReviewer ? undefined : (e) => setArbNumber(e.target.value)} />
+              <Field label={isMinorOrBug ? "Parent Use Case" : "Use Case"} required flagButton={flag("useCaseNumber")}>
+                <DarkSelect value={useCaseNumber} onChange={(v) => { setUseCaseNumber(v); setArbNumber(""); }} readOnly={isReviewer}
+                  placeholder={registryUseCases.length ? "Select a use case..." : "No use cases yet — create one under Identifiers"}
+                  options={useCaseOptions} />
               </Field>
             </div>
+            {!isMinorOrBug && (
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="ARB Number" required flagButton={flag("arbNumber")}>
+                  <DarkSelect value={arbNumber} onChange={setArbNumber} readOnly={isReviewer}
+                    placeholder={registryARBs.length ? "Select an ARB..." : "No ARBs yet — create one under Identifiers"}
+                    options={arbOptions} />
+                </Field>
+              </div>
+            )}
           </div>
         );
 
@@ -521,7 +550,7 @@ function RRFormInner({
   const removeChildTaskLink = (id: number) => setChildTaskLinks((p) => p.length > 1 ? p.filter((l) => l.id !== id) : p);
 
   const collectData = () => ({
-    title, areaPath, iteration, userStoryId, featureId, taskId, arbNumber,
+    title, areaPath, iteration, userStoryId, featureId, taskId, arbNumber, useCaseNumber,
     useCases, deploymentType, deploymentReasoning,
     relatedLinks, userStoryLinks, childTaskLinks,
     parentReleaseNumber, parentBusinessUseCase, regularisedByTops, topsReasoning,
@@ -636,7 +665,9 @@ function toGateFields(data: Record<string, unknown>) {
     user_story_id: (data.userStoryId as string) || undefined,
     feature_id: (data.featureId as string) || undefined,
     task_id: (data.taskId as string) || undefined,
-    arb_number: (data.arbNumber as string) || undefined,
+    // "" (not undefined) so choosing "— None —" actually clears the link on the server.
+    arb_number: (data.arbNumber as string) ?? "",
+    use_case_number: (data.useCaseNumber as string) ?? "",
     deployment_type: (data.deploymentType as string) || undefined,
     deployment_reasoning: (data.deploymentReasoning as string) || undefined,
     business_vertical: (data.businessVertical as string) || undefined,
@@ -740,6 +771,7 @@ export function RRFormPage({
     featureId: currentRR.feature_id ?? "",
     taskId: currentRR.task_id ?? "",
     arbNumber: currentRR.arb_number ?? "",
+    useCaseNumber: currentRR.use_case_number ?? "",
     useCases: currentRR.use_cases.map((u) => ({ id: parseInt(u.id.slice(0, 8), 16) || Date.now(), description: u.description })),
     deploymentType: currentRR.deployment_type ?? "",
     deploymentReasoning: currentRR.deployment_reasoning ?? "",

@@ -69,11 +69,14 @@ function reducer(vm: AgentVM, action: Action): AgentVM {
         case "interrupt":
           return { ...vm, phase: "interrupted", interruptSection: ev.section ?? null };
         case "approvals.routed": {
-          const summary = ev.stages.map(s => `${s.name} (${s.state})`).join(", ");
+          // These are the agent's own heuristic pre-checks, not the real approvals (those live in
+          // Lakebase and are decided by the reviewers) — worded so they can't be mistaken for them.
+          const label = (st: string) => (st === "looks_ok" ? "looks OK" : st);
+          const summary = ev.stages.map(s => `${s.name}: ${label(s.state)}`).join(", ");
           return {
             ...vm,
             approvalStages: ev.stages,
-            timeline: [...vm.timeline, { kind: "message", role: "assistant", text: `Routed for approval: ${summary}.` }],
+            timeline: [...vm.timeline, { kind: "message", role: "assistant", text: `Automated pre-check (not a real approval): ${summary}. Submit the RR to start the actual review.` }],
           };
         }
         case "done":

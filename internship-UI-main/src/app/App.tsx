@@ -252,7 +252,12 @@ export default function App() {
     if (!authUser || !navRestored || !role) return;
     saveNav(authUser.userId, { role, activeSection, activePage, openRRId });
   }, [authUser?.userId, navRestored, role, activeSection, activePage, openRRId]);
-  const { data: currentRR } = useRR(openRRId ?? "");
+  const { data: currentRR, error: currentRRError } = useRR(openRRId ?? "");
+  // A restored (or stale) openRRId the server says doesn't exist for this user — e.g. an RR
+  // another user created and this one can't see — would otherwise 404 on every render. Drop it.
+  useEffect(() => {
+    if (openRRId && currentRRError && /not found/i.test(currentRRError.message)) setOpenRRId(undefined);
+  }, [openRRId, currentRRError]);
   // Default true (editable) when no backend data — keeps sample RRs accessible
   const rrTeamApproved = currentRR
     ? currentRR.stages.some((s) => s.stage_id === "rr-team" && s.status === "approved")

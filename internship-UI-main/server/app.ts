@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import authRoutes  from "./routes/auth.ts";
+import registryRoutes from "./routes/registry.ts";
 import rrRoutes    from "./routes/rrs.ts";
 import chatRoutes  from "./routes/chat.ts";
 import teamsRoutes from "./routes/teams.ts";
@@ -32,6 +33,7 @@ app.onError((err, c) => {
   return c.json({ error: "Internal Server Error" }, 500);  // detail stays in the logs
 });
 
+app.route("/registry", registryRoutes);
 app.route("/auth",  authRoutes);
 app.route("/rrs",   rrRoutes);
 app.route("/rrs",   chatRoutes);

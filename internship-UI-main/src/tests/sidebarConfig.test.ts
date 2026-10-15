@@ -114,11 +114,9 @@ describe("getSidebarContent — Identifier children", () => {
     return (idItem as { children?: { label: string }[] }).children ?? [];
   }
 
-  it("developer + normal RR → 2 identifier items (User Story ID + ARB Number)", () => {
+  it("developer + normal RR → User Story ID, Use Case Number, ARB Number", () => {
     const items = getIdentifierItems("developer", "normal");
-    expect(items).toHaveLength(2);
-    expect(items[0].label).toBe("User Story ID");
-    expect(items[1].label).toBe("ARB Number");
+    expect(items.map((i) => i.label)).toEqual(["User Story ID", "Use Case Number", "ARB Number"]);
   });
 
   it("developer + minor RR → 1 identifier item (secondary hidden)", () => {
@@ -127,11 +125,9 @@ describe("getSidebarContent — Identifier children", () => {
     expect(items[0].label).toBe("User Story ID");
   });
 
-  it("pdm + normal RR → 2 identifier items (Feature ID + Use Case Number)", () => {
+  it("pdm + normal RR → Feature ID, Use Case Number, ARB Number", () => {
     const items = getIdentifierItems("pdm", "normal");
-    expect(items).toHaveLength(2);
-    expect(items[0].label).toBe("Feature ID");
-    expect(items[1].label).toBe("Use Case Number");
+    expect(items.map((i) => i.label)).toEqual(["Feature ID", "Use Case Number", "ARB Number"]);
   });
 
   it("pdm + bug-fix RR → 1 identifier item", () => {

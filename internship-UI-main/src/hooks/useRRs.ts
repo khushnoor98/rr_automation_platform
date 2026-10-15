@@ -25,6 +25,7 @@ export interface ServerRR {
   feature_id?: string | null;
   task_id?: string | null;
   arb_number?: string | null;
+  use_case_number?: string | null;
   deployment_type?: string | null;
   deployment_reasoning?: string | null;
   business_vertical?: string | null;

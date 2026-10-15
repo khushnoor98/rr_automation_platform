@@ -22,19 +22,27 @@ agentsRoutes.all("/*", requireAuth, async (c) => {
   const serviceToken = await getAppServiceToken();
   if (serviceToken) headers.set("Authorization", `Bearer ${serviceToken}`);
 
+  // AbortSignal.timeout() would keep running after headers arrive and kill a long SSE body
+  // mid-stream (the browser then just shows "network error"). So: time out only the wait for
+  // response headers, clear the timer once they arrive, and still abort if the browser leaves.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new DOMException("timed out", "TimeoutError")), 60_000);
+  const signal = AbortSignal.any([ctrl.signal, c.req.raw.signal]);
+
   let res: Response;
   try {
-    // Bounds time-to-first-byte only — fetch() resolves once headers arrive,
-    // well before rr-agent's SSE body finishes streaming. The JSON endpoints
+    // Bounds time-to-first-byte only (see timer above). The JSON endpoints
     // (/chat, /validate) buffer a full LLM call before responding, which can
     // take 30s+ on the Databricks endpoint, so the bound is generous.
     res = await fetch(`${AGENT_APP_URL}${c.req.path}`, {
       method: c.req.method,
       headers,
       body: ["GET", "HEAD"].includes(c.req.method) ? undefined : await c.req.arrayBuffer(),
-      signal: AbortSignal.timeout(60_000),
+      signal,
     });
+    clearTimeout(timer);
   } catch (err) {
+    clearTimeout(timer);
     const timedOut = err instanceof Error && err.name === "TimeoutError";
     return c.json(
       { error: timedOut ? "rr-agent did not respond within 60s" : `rr-agent request failed: ${(err as Error).message}` },

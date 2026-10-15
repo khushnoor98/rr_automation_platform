@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Upload, TrashCan, Checkmark } from "@carbon/icons-react";
-import { useARB, useSaveARB } from "../../../hooks/useARB";
+import { useUseCases, useARBs, useCreateARB, useUpdateARB, type ARB } from "../../../hooks/useRegistry";
 
 const inputClass =
   "w-full bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 text-sm text-neutral-50 placeholder:text-neutral-600 outline-none focus:border-neutral-600 transition-colors font-['Lexend:Regular',_sans-serif]";
@@ -251,28 +251,42 @@ export function ARBNumberPage() {
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: remote } = useARB();
-  const saveARB = useSaveARB();
+  // ARBs live in the registry (process step 1b): each belongs to a use case and gets a
+  // database-minted number. This page creates one, or reopens an existing one to edit.
+  const { data: useCases = [] } = useUseCases();
+  const { data: arbs = [] } = useARBs();
+  const createARB = useCreateARB();
+  const updateARB = useUpdateARB();
+  const [current, setCurrent] = useState<ARB | null>(null);   // null = a new, unsaved ARB
+  const [useCaseNumber, setUseCaseNumber] = useState("");
+  const saveError = (createARB.error ?? updateARB.error) as Error | null;
+  const saving = createARB.isPending || updateARB.isPending;
 
-  // Populate state from server on first load
-  useEffect(() => {
-    if (!remote) return;
-    if (remote.arbName      !== undefined) setArbName(remote.arbName);
-    if (remote.oldArbNumber !== undefined) setOldArbNumber(remote.oldArbNumber);
-    if (remote.host         !== undefined) setHost(remote.host);
-    if (remote.devLead      !== undefined) setDevLead(remote.devLead);
-    if (remote.description  !== undefined) setDescription(remote.description);
-    if (remote.platform     !== undefined) setPlatform(remote.platform);
-    if (remote.business     !== undefined) setBusiness(remote.business);
-    if (remote.domain       !== undefined) setDomain(remote.domain);
-    if (remote.scheduleDate !== undefined) setScheduleDate(remote.scheduleDate);
-    if (remote.status       !== undefined) setStatus(remote.status);
-    if (remote.attendees    !== undefined) setAttendees(remote.attendees);
-    if (remote.suggestions  !== undefined) setSuggestions(remote.suggestions);
-    if (remote.queueData    !== undefined) setQueueData({ ...QUEUE_DEFAULTS, ...remote.queueData });
-  // ponytail: run once when remote data arrives; dep on remote object identity is sufficient
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remote]);
+  const ucLabel = (n: string) => {
+    const uc = useCases.find((u) => u.use_case_number === n);
+    return uc ? `${uc.use_case_number} — ${uc.title}` : n;
+  };
+  const ucNumberOf = (label: string) => label.split(" — ")[0];
+
+  const loadARB = (a: ARB | null) => {
+    setCurrent(a);
+    const d = (a?.data ?? {}) as Record<string, unknown>;
+    const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
+    setUseCaseNumber(a?.use_case_number ?? "");
+    setArbName(a?.name ?? "");
+    setStatus(a?.status ?? "");
+    setScheduleDate(a?.schedule_date ? a.schedule_date.slice(0, 10) : "");
+    setOldArbNumber(str("oldArbNumber"));
+    setHost(str("host"));
+    setDevLead(str("devLead"));
+    setDescription(str("description"));
+    setPlatform(str("platform"));
+    setBusiness(str("business"));
+    setDomain(str("domain"));
+    setSuggestions(str("suggestions"));
+    setAttendees(Array.isArray(d.attendees) ? (d.attendees as string[]) : []);
+    setQueueData({ ...QUEUE_DEFAULTS, ...((d.queueData as Record<string, string> | undefined) ?? {}) });
+  };
 
   const setQueueField = (key: string, val: string) =>
     setQueueData((prev) => ({ ...prev, [key]: val }));
@@ -282,15 +296,17 @@ export function ARBNumberPage() {
   };
 
   const handleSave = () => {
-    saveARB.mutate(
-      { arbName, oldArbNumber, host, devLead, description, platform, business, domain, scheduleDate, status, attendees, suggestions, queueData },
-      {
-        onSuccess: () => {
-          setSaved(true);
-          setTimeout(() => setSaved(false), 2000);
-        },
-      }
-    );
+    const data = { oldArbNumber, host, devLead, description, platform, business, domain, attendees, suggestions, queueData };
+    const onSuccess = (a: ARB) => {
+      setCurrent(a);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    };
+    if (current) {
+      updateARB.mutate({ id: current.id, name: arbName, status, schedule_date: scheduleDate, data }, { onSuccess });
+    } else {
+      createARB.mutate({ use_case_number: useCaseNumber, name: arbName, status, schedule_date: scheduleDate, data }, { onSuccess });
+    }
   };
 
   return (
@@ -307,11 +323,11 @@ export function ARBNumberPage() {
           </div>
           <button
             onClick={handleSave}
-            disabled={saveARB.isPending || !arbName.trim()}
+            disabled={saving || !arbName.trim() || !useCaseNumber}
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 transition-colors hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed font-['Lexend:Regular',_sans-serif]"
           >
             {saved && <Checkmark size={14} />}
-            {saveARB.isPending ? "Saving…" : saved ? "Saved" : "Save ARB"}
+            {saving ? "Saving…" : saved ? "Saved" : current ? "Save ARB" : "Create ARB"}
           </button>
         </div>
 
@@ -330,6 +346,40 @@ export function ARBNumberPage() {
               {t === "summary" ? "Summary" : "Attachments"}
             </button>
           ))}
+        </div>
+
+        {/* Registry: pick an existing ARB to edit, or start a new one. The number is minted on create. */}
+        <div className="flex flex-col gap-4 mb-8 p-4 rounded-xl border border-neutral-800 bg-neutral-950">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="ARB" optional>
+              <CustomSelect
+                placeholder="New ARB"
+                options={["New ARB", ...arbs.map((a) => `${a.arb_number} — ${a.name}`)]}
+                value={current ? `${current.arb_number} — ${current.name}` : "New ARB"}
+                onChange={(label) => loadARB(arbs.find((a) => label.startsWith(a.arb_number + " ")) ?? null)}
+              />
+            </Field>
+            <Field label="Use Case">
+              {current ? (
+                <div className={`${inputClass} opacity-70`}>{ucLabel(current.use_case_number)}</div>
+              ) : (
+                <CustomSelect
+                  placeholder={useCases.length ? "Select the use case this ARB belongs to" : "Create a use case first"}
+                  options={useCases.map((u) => ucLabel(u.use_case_number))}
+                  value={useCaseNumber ? ucLabel(useCaseNumber) : ""}
+                  onChange={(label) => setUseCaseNumber(ucNumberOf(label))}
+                />
+              )}
+            </Field>
+          </div>
+          {current ? (
+            <p className="text-xs text-green-400 font-['Lexend:Regular',_sans-serif]">
+              ARB number: <span className="font-['Lexend:SemiBold',_sans-serif]">{current.arb_number}</span> — pick it under "ARB Number" on the RR Form.
+            </p>
+          ) : (
+            <p className="text-xs text-neutral-600 font-['Lexend:Regular',_sans-serif]">The ARB number is assigned automatically when you create it.</p>
+          )}
+          {saveError && <p className="text-xs text-red-400 font-['Lexend:Regular',_sans-serif]">{saveError.message}</p>}
         </div>
 
         {tab === "summary" && (

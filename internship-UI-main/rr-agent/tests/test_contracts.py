@@ -237,7 +237,7 @@ async def test_all_sections_accepted_routes_to_approvals():
     assert types.index("approvals.routed") < types.index("done")
     stages = next(f["stages"] for f in frames if f["type"] == "approvals.routed")
     assert {s["name"] for s in stages} == {"Privacy", "RR Team", "TOPs"}
-    assert all(s["state"] in ("approved", "flagged") for s in stages)
+    assert all(s["state"] in ("looks_ok", "flagged") for s in stages)
 
 
 # 10. M5: stage nodes flag based on drafted card content, not just rubber-stamp approve
@@ -248,7 +248,7 @@ def test_privacy_stage_flags_unsafeguarded_pii():
     assert privacy_stage_node({"cards": cards})["approval_stages"][0]["state"] == "flagged"
 
     safe_cards = [{"section": "use_case", "fields": [{"key": "use_case", "value": "Process anonymized PII for analytics."}]}]
-    assert privacy_stage_node({"cards": safe_cards})["approval_stages"][0]["state"] == "approved"
+    assert privacy_stage_node({"cards": safe_cards})["approval_stages"][0]["state"] == "looks_ok"
 
 
 def test_tops_stage_flags_manual_deployment():
@@ -258,7 +258,7 @@ def test_tops_stage_flags_manual_deployment():
     assert tops_stage_node({"cards": manual})["approval_stages"][0]["state"] == "flagged"
 
     automated = [{"section": "deployment", "fields": [{"key": "deployment_type", "value": "Automated (CI/CD)"}]}]
-    assert tops_stage_node({"cards": automated})["approval_stages"][0]["state"] == "approved"
+    assert tops_stage_node({"cards": automated})["approval_stages"][0]["state"] == "looks_ok"
 
 
 # 11. M6: RS256 verification path — accepts a key pair-signed token, rejects an HS256 one under it

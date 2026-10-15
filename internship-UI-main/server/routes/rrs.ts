@@ -23,6 +23,7 @@ interface RRRow {
   feature_id: string | null;
   task_id: string | null;
   arb_number: string | null;
+  use_case_number: string | null;
   deployment_type: string | null;
   deployment_reasoning: string | null;
   business_vertical: string | null;
@@ -383,6 +384,11 @@ async function releaseFormGateFailures(rr: RRRow): Promise<string[]> {
   if (!rr.platform)          missing.push("platform");
   if (!rr.eta)                missing.push("ETA");
 
+  // Process steps 1a/1b: the use case (and, for a Normal RR, its ARB) exist before the form
+  // does. Minor / Bug Fix link a parent use case instead and need no ARB.
+  if (!rr.use_case_number) missing.push(rr.rr_type === "normal" ? "use case (create one under Identifiers)" : "parent use case");
+  if (rr.rr_type === "normal" && !rr.arb_number) missing.push("ARB number (create one under Identifiers)");
+
   return missing;
 }
 
@@ -547,6 +553,7 @@ rrs.patch("/:id", async (c) => {
     feature_id?: string;
     task_id?: string;
     arb_number?: string;
+    use_case_number?: string;
     eta?: string;
     eta_change_reason?: string;
     rr_team_member?: string;
@@ -578,13 +585,26 @@ rrs.patch("/:id", async (c) => {
 
   const allowed = [
     "title", "rr_type", "area_path", "iteration", "eta", "eta_change_reason", "rr_team_member",
-    "user_story_id", "feature_id", "task_id", "arb_number",
+    "user_story_id", "feature_id", "task_id", "arb_number", "use_case_number",
     "deployment_type", "deployment_reasoning", "business_vertical", "platform",
     "regularised_by_tops", "tops_reasoning", "parent_business_use_case",
     "est_dev_effort_hours", "est_release_effort_hours",
     "actual_dev_effort_hours", "actual_release_effort_hours",
     "original_estimate_hours", "remaining_hours", "completed_hours",
   ] as const;
+  // Use Case / ARB are linked from the registry (db/migrations/0004), never typed free-hand:
+  // a non-empty number must exist there. Empty clears the link.
+  if (body.use_case_number) {
+    if (!(await query("SELECT 1 FROM use_cases WHERE use_case_number = ?", [body.use_case_number])).length) {
+      return c.json({ error: `Use case ${body.use_case_number} does not exist — create it under Identifiers first` }, 400);
+    }
+  }
+  if (body.arb_number) {
+    if (!(await query("SELECT 1 FROM arbs WHERE arb_number = ?", [body.arb_number])).length) {
+      return c.json({ error: `ARB ${body.arb_number} does not exist — create it under Identifiers first` }, 400);
+    }
+  }
+
   const sets: string[] = ["last_edited_by = ?", "last_edited_at = now()"];
   const vals: (string | number | boolean | null)[] = [user.userId];
 
