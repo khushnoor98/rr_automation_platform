@@ -327,6 +327,7 @@ function ReviewerSummaryPanel({
   flags = {},
   reviewer = { name: "RR Team", initials: "RR" },
   rrId,
+  rrDisplayId,
   submitter,
   rrTitle,
 }: {
@@ -335,6 +336,7 @@ function ReviewerSummaryPanel({
   flags?: Record<string, string>;
   reviewer?: { name: string; initials: string };
   rrId?: string;
+  rrDisplayId?: string;
   submitter?: string;
   rrTitle?: string;
 }) {
@@ -398,7 +400,7 @@ function ReviewerSummaryPanel({
           </div>
           <div className="px-3 py-3 flex flex-col gap-2">
             {[
-              { label: "RR ID",      value: rrId ?? "—" },
+              { label: "RR ID",      value: rrDisplayId ?? rrId ?? "—" },
               { label: "Title",      value: rrTitle ?? "—" },
               { label: "Submitted",  value: submitter ?? "—" },
               { label: "Type",       value: "Standard RR" },
@@ -631,7 +633,7 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
           <p className={`text-neutral-100 text-sm font-semibold ${fontSemi}`}>RR Review</p>
           <p className={`text-neutral-600 text-[11px] mt-0.5 ${font}`}>
             {decision === "pending"
-              ? `Review in progress — ${rrId ?? ""}`
+              ? `Review in progress — ${currentRR?.display_id ?? rrId ?? ""}`
               : decision === "approved"
               ? "Decision submitted — approved"
               : decision === "revision"
@@ -644,7 +646,7 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
 
       {/* Body */}
       <div className="flex-1 flex overflow-hidden">
-        <ReviewerSummaryPanel decision={decision} flagCount={flagCount} flags={flags} reviewer={reviewer} rrId={rrId} submitter={currentRR?.created_by ?? undefined} rrTitle={currentRR?.title ?? undefined} />
+        <ReviewerSummaryPanel decision={decision} flagCount={flagCount} flags={flags} reviewer={reviewer} rrId={rrId} rrDisplayId={currentRR?.display_id ?? undefined} submitter={currentRR?.created_by ?? undefined} rrTitle={currentRR?.title ?? undefined} />
         <ReviewerChatBox
           messages={messages}
           decision={decision}

@@ -7,9 +7,10 @@ import type { ServerRR } from "../hooks/useRRs";
 
 const BASE_RR: ServerRR = {
   id: "RR-2024-001",
+  display_id: "RR-2024-001",
   title: "Test Release",
   type: "Standard RR",
-  status: "In Progress",
+  status: "in_progress", // backend lifecycle state (lowercase) — see toDisplayStatus in useRRs.ts
   eta: "20 Jun",
   completion: 50,
   created_by: "Alex Dev",
@@ -20,6 +21,7 @@ const BASE_RR: ServerRR = {
   regularised_by_tops: false,
   tops_reasoning: "",
   form_data: {},
+  use_cases: [{ id: "uc-1", description: "Existing use case" }],
   members: { developers: ["dev@co.com"], leads: ["lead@co.com"], pdms: ["pdm@co.com"] },
   stages: [
     { stage_id: "privacy",  status: "approved",  updated_at: 1700000000, updated_by: "Casey Privacy" },

@@ -5,6 +5,7 @@ import { apiFetch } from "../lib/api";
 
 export interface ServerRR {
   id: string;
+  display_id: string | null;
   title: string;
   type: string;
   status: string;
@@ -18,9 +19,34 @@ export interface ServerRR {
   regularised_by_tops: boolean;
   tops_reasoning: string;
   form_data: Record<string, unknown>;
+  area_path?: string | null;
+  iteration?: string | null;
+  user_story_id?: string | null;
+  feature_id?: string | null;
+  task_id?: string | null;
+  arb_number?: string | null;
+  deployment_type?: string | null;
+  deployment_reasoning?: string | null;
+  business_vertical?: string | null;
+  platform?: string | null;
+  use_cases: { id: string; description: string }[];
   members: { developers: string[]; leads: string[]; pdms: string[] };
   stages: Array<{ stage_id: string; status: string; updated_at: number | null; updated_by: string | null; flags?: Record<string, string> }>;
   tops_info: { cr_number: string; cr_executor: string; cr_presentation_date: string; planned_deployment: string } | null;
+  eta_change_reason?: string | null;
+  parent_rr_id?: string | null;
+  parent_business_use_case?: string | null;
+  parent_rr_display_id?: string | null;
+  est_dev_effort_hours?: number | null;
+  est_release_effort_hours?: number | null;
+  actual_dev_effort_hours?: number | null;
+  actual_release_effort_hours?: number | null;
+  original_estimate_hours?: number | null;
+  remaining_hours?: number | null;
+  completed_hours?: number | null;
+  related_links?: { id: string; url: string; comment: string | null }[];
+  user_story_links?: { id: string; work_item_id: string; comment: string | null }[];
+  child_task_links?: { id: string; work_item_id: string; comment: string | null }[];
 }
 
 // ── Queries ───────────────────────────────────────────────────────────────────
@@ -51,11 +77,36 @@ export function useCreateRR() {
   });
 }
 
+// use_cases/related_links/user_story_links/child_task_links are sent in a leaner write shape
+// (plain strings, or no `id`) than the richer shape ServerRR sends back — hence the Omit/
+// override here, same pattern for all four.
+type UpdateRRInput = { id: string } & Omit<
+  Partial<ServerRR>, "use_cases" | "related_links" | "user_story_links" | "child_task_links"
+> & {
+  use_cases?: string[];
+  related_links?: { url: string; comment?: string }[];
+  user_story_links?: { workItemId: string; comment?: string }[];
+  child_task_links?: { workItemId: string; comment?: string }[];
+};
+
 export function useUpdateRR() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: string } & Partial<ServerRR>) =>
+    mutationFn: ({ id, ...data }: UpdateRRInput) =>
       apiFetch<ServerRR>(`/rrs/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    onSuccess: (updated) => {
+      qc.invalidateQueries({ queryKey: ["rrs"] });
+      qc.setQueryData(["rrs", updated.id], updated);
+    },
+  });
+}
+
+// §15 release-form gate — POST /rrs/:id/submit. On success the RR gets a display_id and its
+// approval stages. On failure (422) the thrown Error carries `.details.missing` (see api.ts).
+export function useSubmitRR() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<ServerRR>(`/rrs/${id}/submit`, { method: "POST" }),
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: ["rrs"] });
       qc.setQueryData(["rrs", updated.id], updated);
@@ -89,6 +140,7 @@ export type TableRRStatus = "In Progress" | "Pending" | "Completed" | "Rejected"
 
 export interface TableRRItem {
   id: string;
+  displayId: string;
   title: string;
   type: string;
   team: string;
@@ -101,15 +153,35 @@ export interface TableRRItem {
   plannedDeployment?: string;
 }
 
+// rrs.status is a lowercase lifecycle state ("draft" | "pending" | "in_progress" |
+// "completed" | "rejected" | ...) computed server-side (see recomputeCurrentState in
+// server/routes/rrs.ts) — distinct from TableRRStatus, which is the badge vocabulary
+// RRTable renders. "Unassigned" isn't a lifecycle state at all; it means no RR team
+// member has been assigned yet, so it's derived from rr_team_member instead.
+export function toDisplayStatus(status: string, rrTeamMember: string): TableRRStatus {
+  if (!rrTeamMember) return "Unassigned";
+  switch (status) {
+    case "in_progress": return "In Progress";
+    case "completed":   return "Completed";
+    case "rejected":    return "Rejected";
+    case "draft":
+    case "pending":
+    default:            return "Pending";
+  }
+}
+
 export function toTableItem(r: ServerRR): TableRRItem {
   return {
     id: r.id,
+    // display_id (e.g. "RR-2026-001") is only minted once the release-form gate (§15) passes
+    // — a still-draft RR falls back to its raw id, same as before this field existed.
+    displayId: r.display_id ?? r.id,
     title: r.title,
     type: r.type,
     team: "RR Team",
     owner: r.created_by,
     rrTeamMember: r.rr_team_member || "",
-    status: (r.status as TableRRStatus) || "Pending",
+    status: toDisplayStatus(r.status, r.rr_team_member),
     eta: r.eta ?? "",
     completion: r.completion,
     crPresentationDate: r.tops_info?.cr_presentation_date || undefined,
@@ -123,9 +195,10 @@ export type DashboardApproval = { approver: string; status: string };
 
 export interface DashboardRRItem {
   id: string;
+  displayId: string;
   title: string;
   type: string;
-  status: string;
+  status: TableRRStatus;
   eta: string;
   completion: number;
   developers: string[];
@@ -145,9 +218,10 @@ export function toDashboardItem(r: ServerRR): DashboardRRItem {
   const stageMap = Object.fromEntries(r.stages.map((s) => [s.stage_id, s.status]));
   return {
     id: r.id,
+    displayId: r.display_id ?? r.id,
     title: r.title,
     type: r.type,
-    status: r.status,
+    status: toDisplayStatus(r.status, r.rr_team_member),
     eta: r.eta ?? "",
     completion: r.completion,
     developers: r.members.developers,

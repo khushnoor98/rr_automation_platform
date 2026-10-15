@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { app } from "./app.ts";
-import { initSchema, seedIfEmpty, migratePasswordsIfNeeded, ensureAdminUser, ensureMyApprovalsSeeded, ensureRRsSeeded } from "./db/client.ts";
+import { initSchema, seedIfEmpty, migratePasswordsIfNeeded, ensureAdminUser, ensureMyApprovalsSeeded, ensureRRsSeeded, ensureChatSenderColumns, loadStageRolePermissions } from "./db/client.ts";
 import { setDbReady } from "./db/ready.ts";
 
 // Serve Vite-built frontend for local dev (Vercel CDN handles this in prod)
@@ -23,6 +23,8 @@ setDbReady((async () => {
       await ensureAdminUser();
       await ensureMyApprovalsSeeded();
       await ensureRRsSeeded();
+      await ensureChatSenderColumns();
+      await loadStageRolePermissions();
       console.log("✓ Database ready");
       return;
     } catch (err) {

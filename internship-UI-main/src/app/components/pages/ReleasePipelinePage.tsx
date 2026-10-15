@@ -11,7 +11,7 @@ type RRType         = "Normal RR"     | "Hotfix RR"  | "Emergency" | "Minor RR";
 type FilterKey      = "All" | "Pending Privacy" | "Pending TOPs" | "Approved" | "Rejected" | "Deployed" | "Emergency";
 
 interface RR {
-  id: string; name: string; type: RRType; owner: string; rrTeamMember: string; submitted: string;
+  id: string; displayId: string; name: string; type: RRType; owner: string; rrTeamMember: string; submitted: string;
   privacy: PrivacyStatus; tops: TOPSStatus; deploy: DeployStatus; stage: number;
 }
 
@@ -25,7 +25,7 @@ const DATA: RR[] = [
   { id:"RR-2024-0860", name:"ML Feature Store Backfill — Partition Change",   type:"Emergency",  owner:"Ananya V.",  rrTeamMember:"Marcus J.",   submitted:"28 May 10:45", privacy:"Approved",         tops:"Approved",       deploy:"Ready",       stage:4 },
   { id:"RR-2024-0855", name:"Risk Score Recalibration — Model Update",        type:"Minor RR",   owner:"Sanjay P.",  rrTeamMember:"Priya K.",    submitted:"26 May 14:00", privacy:"Approved",         tops:"Approved",       deploy:"Running",     stage:4 },
   { id:"RR-2024-0849", name:"Attribution Pipeline — UTM Enrichment",          type:"Normal RR",  owner:"Divya M.",   rrTeamMember:"David L.",    submitted:"22 May 09:30", privacy:"Approved",         tops:"Approved",       deploy:"Deployed",    stage:5 },
-];
+].map((r) => ({ ...r, displayId: r.id })) as RR[];
 
 const STAGES = ["RR Submitted","Privacy Review","TOPS Review","Deployment","Completed"];
 
@@ -127,7 +127,7 @@ function DetailPanel({ rr, onClose }: { rr: RR; onClose: () => void }) {
     <div className="w-64 shrink-0 border-l border-neutral-800 bg-neutral-900/50 flex flex-col h-full overflow-hidden">
       <div className="px-4 py-3 border-b border-neutral-800 flex items-start justify-between">
         <div className="min-w-0 pr-2">
-          <p className={`text-[11px] text-blue-400 ${font}`}>{rr.id}</p>
+          <p className={`text-[11px] text-blue-400 ${font}`}>{rr.displayId}</p>
           <p className={`text-[12px] font-semibold text-neutral-50 mt-0.5 leading-snug ${fontSemi}`}>{rr.name}</p>
         </div>
         <button onClick={onClose} className="text-neutral-600 hover:text-neutral-300 transition-colors shrink-0 mt-0.5">
@@ -191,6 +191,7 @@ function serverToRR(r: ServerRR): RR {
     : privacyApproved ? 3 : 2;
   return {
     id: r.id,
+    displayId: r.display_id ?? r.id,
     name: r.title,
     type: (r.type as RRType) || "Normal RR",
     owner: r.created_by ?? "",
@@ -302,7 +303,7 @@ export function ReleasePipelinePage({ onRRClick }: { onRRClick?: (id: string) =>
                         <button
                           onClick={(e) => { e.stopPropagation(); onRRClick?.(r.id); }}
                           className={`text-blue-400 font-medium hover:underline ${font}`}
-                        >{r.id}</button>
+                        >{r.displayId}</button>
                         <p className={`text-neutral-400 text-[11px] mt-0.5 max-w-[180px] truncate ${font}`}>{r.name}</p>
                       </td>
                       <td className="px-3 py-3"><Chip label={r.type} cls={typeCls[r.type]} /></td>

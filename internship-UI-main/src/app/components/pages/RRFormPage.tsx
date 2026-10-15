@@ -4,7 +4,7 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Add, TrashCan, Link, Information, Renew } from "@carbon/icons-react";
-import { Field, SectionTabs } from "../shared/FormPrimitives";
+import { Field, SectionTabs, RegularisedByTopsSection } from "../shared/FormPrimitives";
 import { RRPageShell } from "../shared/RRPageShell";
 import { DarkSelect } from "../shared/DarkSelect";
 import type { SelectOption } from "../shared/DarkSelect";
@@ -17,7 +17,7 @@ import type { RRType } from "../sidebar/types";
 import { inputClass, dividerClass, font, fontSemi } from "../../styles/tokens";
 
 import type { RRSubmissionData } from "../../types/rrTypes";
-import { useRR, useUpdateRR } from "../../../hooks/useRRs";
+import { useRR, useUpdateRR, useCreateRR, useSubmitRR } from "../../../hooks/useRRs";
 export type { RRSubmissionData };
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -40,6 +40,9 @@ function RRFormInner({
   submitter,
   initialData,
   onSave,
+  onSubmitForReview,
+  submitPending,
+  submitResult,
 }: {
   rrType?: RRType;
   mode?: "reviewer";
@@ -50,6 +53,9 @@ function RRFormInner({
   submitter?: string;
   initialData?: Record<string, unknown>;
   onSave?: (data: Record<string, unknown>) => void;
+  onSubmitForReview?: (data: Record<string, unknown>) => void;
+  submitPending?: boolean;
+  submitResult?: { ok: true; displayId: string } | { ok: false; missing: string[] } | null;
 }) {
   const isReviewer = mode === "reviewer";
   const isMinorOrBug = rrType === "minor" || rrType === "bug-fix";
@@ -88,8 +94,11 @@ function RRFormInner({
   );
   const [parentReleaseNumber, setParentReleaseNumber] = useState(str("parentReleaseNumber"));
   const [parentBusinessUseCase, setParentBusinessUseCase] = useState(str("parentBusinessUseCase"));
-  const [regularisedCase, setRegularisedCase] = useState(str("regularisedCase"));
-  const [regularisedByTops, setRegularisedByTops] = useState(str("regularisedByTops"));
+  // Canonical boolean+reasoning shape (LAKEBASE_SCHEMA.md §1) — retires the free-text
+  // regularisedCase/regularisedByTops pair this tab used to have, in favor of the same
+  // shared RegularisedByTopsSection component MinorRRPage/BugFixRRPage already use.
+  const [regularisedByTops, setRegularisedByTops] = useState(Boolean(d?.regularisedByTops));
+  const [topsReasoning, setTopsReasoning] = useState(str("topsReasoning"));
   const [businessVertical, setBusinessVertical] = useState(str("businessVertical"));
   const [businessVerticalOther, setBusinessVerticalOther] = useState(str("businessVerticalOther"));
   const [platform, setPlatform] = useState(str("platform"));
@@ -188,8 +197,7 @@ function RRFormInner({
           ? [
               { key: "parentReleaseNumber", label: "Parent Release Number", kind: "short", value: parentReleaseNumber },
               { key: "parentBusinessUseCase", label: "Parent Business Use Case", kind: "short", value: parentBusinessUseCase },
-              { key: "regularisedCase", label: "Regularised Case", kind: "short", value: regularisedCase, required: false },
-              { key: "regularisedByTops", label: "Regularised by TOPS", kind: "short", value: regularisedByTops, required: false },
+              { key: "topsReasoning", label: "Regularised by TOPS Reasoning", kind: "short", value: topsReasoning, required: false },
             ]
           : [];
 
@@ -416,14 +424,12 @@ function RRFormInner({
                 <input type="text" className={inputClass} placeholder="e.g. BUC-001" value={parentBusinessUseCase} readOnly={isReviewer} onChange={isReviewer ? undefined : (e) => setParentBusinessUseCase(e.target.value)} />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Regularised Case" hint="optional" flagButton={flag("regularisedCase")}>
-                <input type="text" className={inputClass} placeholder="Enter regularised case" value={regularisedCase} readOnly={isReviewer} onChange={isReviewer ? undefined : (e) => setRegularisedCase(e.target.value)} />
-              </Field>
-              <Field label="Regularised by TOPS" hint="optional" flagButton={flag("regularisedByTops")}>
-                <input type="text" className={inputClass} placeholder="Enter TOPS reference" value={regularisedByTops} readOnly={isReviewer} onChange={isReviewer ? undefined : (e) => setRegularisedByTops(e.target.value)} />
-              </Field>
-            </div>
+            <RegularisedByTopsSection
+              value={regularisedByTops}
+              onChange={isReviewer ? () => {} : setRegularisedByTops}
+              reasoning={topsReasoning}
+              onReasoningChange={isReviewer ? () => {} : setTopsReasoning}
+            />
           </div>
         );
 
@@ -518,7 +524,7 @@ function RRFormInner({
     title, areaPath, iteration, userStoryId, featureId, taskId, arbNumber,
     useCases, deploymentType, deploymentReasoning,
     relatedLinks, userStoryLinks, childTaskLinks,
-    parentReleaseNumber, parentBusinessUseCase, regularisedCase, regularisedByTops,
+    parentReleaseNumber, parentBusinessUseCase, regularisedByTops, topsReasoning,
     businessVertical, businessVerticalOther, platform, platformOther,
     eta, etaChangeReason,
     estDevEffort, estReleaseEffort, actualDevEffort, actualReleaseEffort,
@@ -538,14 +544,33 @@ function RRFormInner({
                 ? `Reviewing submission by ${submitter ?? "—"} · flag incorrect fields before submitting your review`
                 : "Fill in all required fields to create a new release task"}
             </p>
+            {submitResult?.ok === false && (
+              <p className={`text-red-400 text-[12px] mt-2 ${font}`}>
+                Release form incomplete — still missing: {submitResult.missing.join(", ")}
+              </p>
+            )}
+            {submitResult?.ok === true && (
+              <p className={`text-green-400 text-[12px] mt-2 ${font}`}>
+                Submitted — now {submitResult.displayId}, awaiting RR Team review.
+              </p>
+            )}
           </div>
           {!isReviewer && (
-            <button
-              onClick={() => onSave?.(collectData())}
-              className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} shrink-0 bg-blue-600`}
-            >
-              Save
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => onSave?.(collectData())}
+                className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} bg-neutral-800 hover:bg-neutral-700`}
+              >
+                Save
+              </button>
+              <button
+                onClick={() => onSubmitForReview?.(collectData())}
+                disabled={!isFormValid || submitPending}
+                className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {submitPending ? "Submitting…" : "Submit to RR Team"}
+              </button>
+            </div>
           )}
           {isReviewer && (
             <button
@@ -579,6 +604,63 @@ function RRFormInner({
   );
 }
 
+// Maps RRFormInner's flat collectData() shape onto the structured PATCH /rrs/:id fields the
+// backend actually persists.
+function toGateFields(data: Record<string, unknown>) {
+  const useCases = Array.isArray(data.useCases)
+    ? (data.useCases as { description: string }[]).map((u) => u.description)
+    : [];
+  const relatedLinks = Array.isArray(data.relatedLinks)
+    ? (data.relatedLinks as { url: string; comment: string }[])
+        .filter((l) => l.url?.trim())
+        .map((l) => ({ url: l.url.trim(), comment: l.comment?.trim() || undefined }))
+    : [];
+  const userStoryLinks = Array.isArray(data.userStoryLinks)
+    ? (data.userStoryLinks as { workItemId: string; comment: string }[])
+        .filter((l) => l.workItemId?.trim())
+        .map((l) => ({ workItemId: l.workItemId.trim(), comment: l.comment?.trim() || undefined }))
+    : [];
+  const childTaskLinks = Array.isArray(data.childTaskLinks)
+    ? (data.childTaskLinks as { workItemId: string; comment: string }[])
+        .filter((l) => l.workItemId?.trim())
+        .map((l) => ({ workItemId: l.workItemId.trim(), comment: l.comment?.trim() || undefined }))
+    : [];
+  // The 7 effort/estimate fields are number inputs but travel through React state as
+  // strings (never parsed) — the app layer is responsible for the string→numeric
+  // conversion (LAKEBASE_SCHEMA.md §1), done here rather than at the backend boundary.
+  const num = (v: unknown) => (v === "" || v == null ? undefined : Number(v));
+  return {
+    title: data.title as string,
+    area_path: data.areaPath as string,
+    iteration: data.iteration as string,
+    user_story_id: (data.userStoryId as string) || undefined,
+    feature_id: (data.featureId as string) || undefined,
+    task_id: (data.taskId as string) || undefined,
+    arb_number: (data.arbNumber as string) || undefined,
+    deployment_type: (data.deploymentType as string) || undefined,
+    deployment_reasoning: (data.deploymentReasoning as string) || undefined,
+    business_vertical: (data.businessVertical as string) || undefined,
+    platform: (data.platform as string) || undefined,
+    eta: (data.eta as string) || undefined,
+    eta_change_reason: (data.etaChangeReason as string) || undefined,
+    use_cases: useCases,
+    related_links: relatedLinks,
+    user_story_links: userStoryLinks,
+    child_task_links: childTaskLinks,
+    parent_rr_display_id: (data.parentReleaseNumber as string) || undefined,
+    parent_business_use_case: (data.parentBusinessUseCase as string) || undefined,
+    regularised_by_tops: data.regularisedByTops as boolean,
+    tops_reasoning: (data.topsReasoning as string) || undefined,
+    est_dev_effort_hours: num(data.estDevEffort),
+    est_release_effort_hours: num(data.estReleaseEffort),
+    actual_dev_effort_hours: num(data.actualDevEffort),
+    actual_release_effort_hours: num(data.actualReleaseEffort),
+    original_estimate_hours: num(data.originalEstimate),
+    remaining_hours: num(data.remaining),
+    completed_hours: num(data.completed),
+  };
+}
+
 // ─── Main export ──────────────────────────────────────────────────────────────
 export function RRFormPage({
   onSubmit: _onSubmit,
@@ -591,20 +673,95 @@ export function RRFormPage({
   mode?: "reviewer";
   rrId?: string;
 }) {
-  const { data: currentRR } = useRR(rrId ?? "");
+  // The page needs an RR to attach to before it can save anything. Reached without one
+  // (e.g. from the sidebar with nothing already open), it offers a one-click "start" step
+  // instead of silently discarding everything typed into it (the bug this replaces).
+  const [createdId, setCreatedId] = useState<string | undefined>(undefined);
+  const workingRRId = rrId ?? createdId;
+
+  const { data: currentRR } = useRR(workingRRId ?? "");
   const updateRR = useUpdateRR();
+  const createRR = useCreateRR();
+  const submitRR = useSubmitRR();
   const [flags, setFlags] = useState<Record<string, string>>({});
   const flagCount = Object.values(flags).filter(Boolean).length;
   const [formValid, setFormValid] = useState(mode === "reviewer");
+  const [submitResult, setSubmitResult] = useState<{ ok: true; displayId: string } | { ok: false; missing: string[] } | null>(null);
 
   function handleFlag(key: string, comment: string) {
     setFlags((f) => ({ ...f, [key]: comment }));
   }
 
   function handleSave(data: Record<string, unknown>) {
-    if (!rrId) return;
-    updateRR.mutate({ id: rrId, form_data: data });
+    if (!workingRRId) return;
+    updateRR.mutate({ id: workingRRId, ...toGateFields(data) });
   }
+
+  function handleSubmitForReview(data: Record<string, unknown>) {
+    if (!workingRRId) return;
+    setSubmitResult(null);
+    updateRR.mutate({ id: workingRRId, ...toGateFields(data) }, {
+      onSuccess: () => {
+        submitRR.mutate(workingRRId, {
+          onSuccess: (updated) => setSubmitResult({ ok: true, displayId: updated.display_id ?? updated.id }),
+          onError: (err) => {
+            const missing = (err as Error & { details?: { missing?: string[] } }).details?.missing;
+            setSubmitResult({ ok: false, missing: missing ?? [err.message] });
+          },
+        });
+      },
+    });
+  }
+
+  if (!workingRRId && mode !== "reviewer") {
+    return (
+      <div className="h-full flex flex-col items-center justify-center gap-4 bg-[#000000]">
+        <p className={`text-neutral-400 text-sm ${font}`}>Start a new release task to open the form.</p>
+        <button
+          onClick={() => createRR.mutate({ title: "Untitled RR", type: "Standard RR", status: "Pending" }, {
+            onSuccess: (rr) => setCreatedId(rr.id),
+          })}
+          disabled={createRR.isPending}
+          className={`px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 ${font}`}
+        >
+          {createRR.isPending ? "Starting…" : "Start Release Task"}
+        </button>
+      </div>
+    );
+  }
+
+  // Reconstructs the flat shape RRFormInner's fields are seeded from (§15's structured
+  // columns + rr_use_cases), replacing the old (always-empty) form_data round trip.
+  const initialData: Record<string, unknown> | undefined = currentRR ? {
+    title: currentRR.title,
+    areaPath: currentRR.area_path ?? "",
+    iteration: currentRR.iteration ?? "",
+    userStoryId: currentRR.user_story_id ?? "",
+    featureId: currentRR.feature_id ?? "",
+    taskId: currentRR.task_id ?? "",
+    arbNumber: currentRR.arb_number ?? "",
+    useCases: currentRR.use_cases.map((u) => ({ id: parseInt(u.id.slice(0, 8), 16) || Date.now(), description: u.description })),
+    deploymentType: currentRR.deployment_type ?? "",
+    deploymentReasoning: currentRR.deployment_reasoning ?? "",
+    relatedLinks: (currentRR.related_links ?? []).map((l) => ({ id: parseInt(l.id.slice(0, 8), 16) || Date.now(), url: l.url, comment: l.comment ?? "" })),
+    userStoryLinks: (currentRR.user_story_links ?? []).map((l) => ({ id: parseInt(l.id.slice(0, 8), 16) || Date.now(), workItemId: l.work_item_id, comment: l.comment ?? "" })),
+    childTaskLinks: (currentRR.child_task_links ?? []).map((l) => ({ id: parseInt(l.id.slice(0, 8), 16) || Date.now(), workItemId: l.work_item_id, comment: l.comment ?? "" })),
+    parentReleaseNumber: currentRR.parent_rr_display_id ?? "",
+    parentBusinessUseCase: currentRR.parent_business_use_case ?? "",
+    regularisedByTops: currentRR.regularised_by_tops ?? false,
+    topsReasoning: currentRR.tops_reasoning ?? "",
+    businessVertical: currentRR.business_vertical ?? "",
+    platform: currentRR.platform ?? "",
+    eta: currentRR.eta ?? "",
+    etaChangeReason: currentRR.eta_change_reason ?? "",
+    estDevEffort: currentRR.est_dev_effort_hours?.toString() ?? "",
+    estReleaseEffort: currentRR.est_release_effort_hours?.toString() ?? "",
+    actualDevEffort: currentRR.actual_dev_effort_hours?.toString() ?? "",
+    actualReleaseEffort: currentRR.actual_release_effort_hours?.toString() ?? "",
+    originalEstimate: currentRR.original_estimate_hours?.toString() ?? "",
+    remaining: currentRR.remaining_hours?.toString() ?? "",
+    completed: currentRR.completed_hours?.toString() ?? "",
+  } : undefined;
 
   return (
     <RRPageShell
@@ -614,22 +771,25 @@ export function RRFormPage({
       flagCount={flagCount}
       flags={flags}
       showRevisions={mode !== "reviewer"}
-      rrId={rrId}
+      rrId={workingRRId}
       submitDisabled={!formValid}
     >
       <RRFormInner
         // Remount when the fetch lands — field state is seeded from initialData
         // in useState initializers, so a same-key data arrival would be ignored
-        key={currentRR ? rrId + "-loaded" : rrId ?? "new"}
+        key={currentRR ? workingRRId + "-loaded" : workingRRId ?? "new"}
         rrType={rrType}
         mode={mode}
         flags={flags}
         onFlag={handleFlag}
         onValidChange={setFormValid}
-        actualRRId={currentRR?.id ?? rrId}
+        actualRRId={currentRR?.display_id ?? currentRR?.id ?? workingRRId}
         submitter={currentRR?.created_by ?? undefined}
-        initialData={currentRR?.form_data}
+        initialData={initialData}
         onSave={mode !== "reviewer" ? handleSave : undefined}
+        onSubmitForReview={mode !== "reviewer" ? handleSubmitForReview : undefined}
+        submitPending={updateRR.isPending || submitRR.isPending}
+        submitResult={submitResult}
       />
     </RRPageShell>
   );

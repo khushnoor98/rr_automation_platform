@@ -209,6 +209,20 @@ RULES:
 - Keep "reply" short and direct, like a colleague flagging something in a review, not a
   report. Save detail for "findings"."""
 
+SUMMARY_PROMPT = """\
+You are writing a short, plain-English summary of a Release Request (RR) for search and
+discovery purposes — not for approval, not for drafting. A future reader searching for past
+RRs should be able to tell from this summary alone whether this RR is relevant to what they're
+looking for.
+
+INPUT: a JSON object with the RR's title, type, area path/iteration, use cases, deployment
+type/reasoning, business vertical, platform, ETA, team member emails, and effort estimates.
+
+Write 2-4 sentences covering: what this RR does (from its use cases), what team/vertical/
+platform it touches, and its deployment approach. Plain prose, no markdown, no headers, no
+JSON — just the summary text itself, nothing else."""
+
+
 _MOCK_USAGE = {"input_tokens": 180, "output_tokens": 220, "total_tokens": 400}
 
 
@@ -226,6 +240,13 @@ class _MockLLM:
                     "message": "ETA is empty — required before the RR can move forward.",
                 }],
             }), usage_metadata=_MOCK_USAGE)
+        if "RR content:" in last:
+            # Summary turn: canned prose summary so the sign-off flow is observable offline
+            return AIMessage(content=(
+                "This release request delivers the described use case for its listed business "
+                "vertical and platform, via the specified deployment approach (mock summary — "
+                "no live model configured)."
+            ), usage_metadata=_MOCK_USAGE)
         if "Conversation:" in last:
             # Chat turn: canned conversational reply so the flow is observable offline
             return AIMessage(content=json.dumps({
@@ -422,6 +443,18 @@ async def validate_turn(reviewer_role: str, form_state: dict, message: str) -> d
             "recommendation": "request-changes",
             "findings": [],
         }
+
+
+async def summarize_turn(rr_content: dict) -> str:
+    """One-shot, non-conversational: a short searchable summary of an RR's content, for the
+    creator's sign-off gate ahead of indexing (LAKEBASE_SCHEMA.md §9). Plain text out, not JSON
+    — nothing here needs the regex-extraction fallback the other turns need."""
+    llm = _make_llm()
+    response = await llm.ainvoke([
+        SystemMessage(content=SUMMARY_PROMPT),
+        HumanMessage(content=f"RR content: {json.dumps(rr_content)}"),
+    ])
+    return response.content.strip()
 
 
 async def review_loop_node(state: RRState) -> dict:

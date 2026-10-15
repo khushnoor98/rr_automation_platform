@@ -1,7 +1,7 @@
 // Vercel entry point — exported as a Fetch-API handler bundled into api/handler.mjs
 import { app } from "./app.ts";
 import { setDbReady } from "./db/ready.ts";
-import { initSchema, seedIfEmpty, migratePasswordsIfNeeded, ensureAdminUser, ensureMyApprovalsSeeded, ensureRRsSeeded } from "./db/client.ts";
+import { initSchema, seedIfEmpty, migratePasswordsIfNeeded, ensureAdminUser, ensureMyApprovalsSeeded, ensureRRsSeeded, ensureChatSenderColumns } from "./db/client.ts";
 
 // ponytail: single init call per cold start; warm instances skip this via the promise cache in ready.ts
 setDbReady((async () => {
@@ -11,6 +11,7 @@ setDbReady((async () => {
   await ensureAdminUser();
   await ensureMyApprovalsSeeded();
   await ensureRRsSeeded();
+  await ensureChatSenderColumns();
 })());
 
 // Named `fetch` export, not `export default` — Vercel's Node runtime otherwise mistakes

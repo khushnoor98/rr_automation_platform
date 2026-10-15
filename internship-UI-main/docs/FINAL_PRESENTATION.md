@@ -197,6 +197,8 @@ flowchart TB
 - **Tracing & evaluation** — every AI interaction is automatically logged and can be automatically scored for quality, which does not happen today.
 - **Consumption** — dashboards and natural-language querying, both reading only from the governed gold layer, never from the live operational database directly.
 
+**For the AI platform box specifically** — exactly what's built today, what's missing, what's buildable now vs. blocked on workspace tier — see [`AI_PLATFORM_MIGRATION.md`](./AI_PLATFORM_MIGRATION.md).
+
 ### 2.2 Technology mapping
 
 | Layer | Current | Databricks-native replacement | Why it works |

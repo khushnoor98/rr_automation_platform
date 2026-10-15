@@ -16,6 +16,7 @@ const statusConfig: Record<RRStatus, { label: string; cls: string; icon: React.R
 
 interface RRItem {
   id: string;
+  displayId: string;
   title: string;
   type: string;
   team: string;
@@ -255,10 +256,10 @@ export function RRTable({
                       onClick={() => onRRClick(r.id)}
                       className="text-blue-400 hover:text-blue-300 hover:underline transition-colors"
                     >
-                      {r.id}
+                      {r.displayId}
                     </button>
                   ) : (
-                    <span className="text-blue-400">{r.id}</span>
+                    <span className="text-blue-400">{r.displayId}</span>
                   )}
                 </td>
                 <td className={`px-4 py-3 text-neutral-50 max-w-[200px] truncate ${font}`}>{r.title}</td>

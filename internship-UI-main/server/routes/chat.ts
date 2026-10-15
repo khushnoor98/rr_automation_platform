@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { query } from "../db/client.ts";
-import { requireAuth } from "../middleware/auth.ts";
+import { requireAuth, type JWTPayload } from "../middleware/auth.ts";
 
-const chat = new Hono();
+const chat = new Hono<{ Variables: { user: JWTPayload } }>();
 chat.use("*", requireAuth);
 
 interface MessageRow {
@@ -12,7 +12,10 @@ interface MessageRow {
   from_role: string;
   text: string;
   timestamp: string;
-  created_at: number;
+  sender_id: string | null;
+  sender_name: string | null;
+  sender_role: string | null;
+  created_at: string;
 }
 
 async function rrExists(id: string) {
@@ -35,6 +38,7 @@ chat.get("/:id/messages", async (c) => {
 // ── POST /rrs/:id/messages ────────────────────────────────────────────────────
 
 chat.post("/:id/messages", async (c) => {
+  const user = c.get("user");
   const id = c.req.param("id");
   if (!await rrExists(id)) return c.json({ error: "RR not found" }, 404);
 
@@ -53,9 +57,11 @@ chat.post("/:id/messages", async (c) => {
   const msgId    = crypto.randomUUID();
   const timestamp = body.timestamp ?? new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+  // from_role is a display-side concept (which bubble side to render); sender identity is
+  // always derived from the verified token, never trusted from the request body.
   await query(
-    "INSERT INTO chat_messages (id, rr_id, stage_id, from_role, text, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
-    [msgId, id, body.stage_id.trim(), body.from_role, body.text.trim(), timestamp]
+    "INSERT INTO chat_messages (id, rr_id, stage_id, from_role, text, timestamp, sender_id, sender_name, sender_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [msgId, id, body.stage_id.trim(), body.from_role, body.text.trim(), timestamp, user.userId, user.name, user.role]
   );
 
   const created = (await query<MessageRow>("SELECT * FROM chat_messages WHERE id = ?", [msgId]))[0];

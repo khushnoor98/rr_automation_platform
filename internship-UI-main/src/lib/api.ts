@@ -20,8 +20,12 @@ export async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> 
       location.reload();
     }
     const body = await res.text().catch(() => "");
-    const msg = (() => { try { return JSON.parse(body).error; } catch { return undefined; } })() ?? body ?? res.statusText;
-    throw new Error(msg);
+    const parsed = (() => { try { return JSON.parse(body); } catch { return undefined; } })();
+    const err = new Error(parsed?.error ?? body ?? res.statusText);
+    // Structured error payloads (e.g. the release-form gate's { error, missing }) ride along
+    // here so callers can show specifics instead of just the summary message.
+    if (parsed) (err as Error & { details?: unknown }).details = parsed;
+    throw err;
   }
   return res.json() as Promise<T>;
 }

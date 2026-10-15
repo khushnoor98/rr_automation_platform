@@ -27,36 +27,6 @@ app.use("*", logger());
 
 app.get("/health", (c) => c.json({ ok: true, time: new Date().toISOString() }));
 
-// Temporary diagnostic — remove after confirming env vars + DB reach the server
-app.get("/debug", async (c) => {
-  const host  = process.env.DATABRICKS_HOST ?? "(unset)";
-  const token = process.env.DATABRICKS_TOKEN ?? "";
-  const path  = process.env.DATABRICKS_SQL_PATH ?? "(unset)";
-  const wh    = path.split("/").pop() ?? "(empty)";
-  let sqlResult = "not attempted";
-  try {
-    const res = await fetch(
-      `https://${host.replace(/^https?:\/\//, "")}/api/2.0/sql/statements`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ warehouse_id: wh, statement: "SELECT 1 AS ok", wait_timeout: "30s", on_wait_timeout: "CONTINUE" }),
-      }
-    );
-    const j: any = await res.json();
-    sqlResult = `HTTP ${res.status} state=${j?.status?.state} rows=${j?.result?.data_array?.length ?? "?"}`;
-  } catch (e: any) {
-    sqlResult = `fetch error: ${e?.message}`;
-  }
-  return c.json({
-    host,
-    token: token ? `${token.slice(0,6)}…${token.slice(-4)}` : "(unset)",
-    wh_id: wh,
-    schema: process.env.DATABRICKS_SCHEMA ?? "(unset)",
-    sqlResult,
-  });
-});
-
 app.route("/auth",  authRoutes);
 app.route("/rrs",   rrRoutes);
 app.route("/rrs",   chatRoutes);

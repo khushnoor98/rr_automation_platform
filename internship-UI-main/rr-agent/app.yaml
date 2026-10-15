@@ -22,7 +22,10 @@ env:
     value: "rr_portal"
   - name: DATABRICKS_MODEL
     value: "databricks-meta-llama-3-3-70b-instruct"
+  # Lakebase connection string for durable LangGraph checkpoints (AsyncPostgresSaver).
+  - name: DATABASE_URL
+    valueFrom: agent-database-url
   - name: DISABLE_TRACING
     value: "1"
   - name: ALLOWED_ORIGINS
-    value: "https://internship-ui-gzdf.vercel.app,https://rr-portal-7474658244210367.aws.databricksapps.com"
+    value: "https://rr-portal-7474649871900080.aws.databricksapps.com"

@@ -316,11 +316,15 @@ export function MinorRRPage({ rrId, mode, reviewer }: { rrId?: string; mode?: "r
 
   useEffect(() => {
     if (currentRR?.form_data) setFormData(currentRR.form_data as Record<string, string>);
+    if (currentRR) {
+      setRegularisedByTops(currentRR.regularised_by_tops ?? false);
+      setTopsReasoning(currentRR.tops_reasoning ?? "");
+    }
   }, [currentRR?.id]);
 
   function handleSave() {
     if (!rrId) return;
-    updateRR.mutate({ id: rrId, form_data: formData });
+    updateRR.mutate({ id: rrId, form_data: formData, regularised_by_tops: regularisedByTops, tops_reasoning: topsReasoning });
   }
 
   return (

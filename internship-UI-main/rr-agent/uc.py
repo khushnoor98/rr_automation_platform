@@ -1,12 +1,20 @@
-"""M4: Unity Catalog grounding — table search + RR dedup via the Databricks SQL Statements REST API.
+"""M4: Unity Catalog grounding — related-table search via the Databricks SQL Statements REST
+API, RR dedup via a direct Lakebase query.
 
-Reuses the same env vars and REST pattern as server/db/client.ts's query(), just from Python.
+Table search reuses the same env vars and REST pattern as server/db/client.ts's query(), just
+from Python. RR dedup used to go through that same REST path against
+workspace.rr_portal.rrs — a copy of the SQL-Warehouse-backed schema that predates the move to
+Lakebase and that nothing writes to anymore, so every duplicate-RR check was silently running
+against frozen, pre-migration data. It now queries rr_portal.rrs directly on the same Lakebase
+instance server/db/request-context.ts's pool uses (DATABASE_URL — see .env.example), which is
+the only place RR rows are actually written today.
 """
 from __future__ import annotations
 import os
 import re
 
 import httpx
+import psycopg
 
 from databricks_auth import get_auth_header
 
@@ -70,23 +78,46 @@ async def _search_tables(keywords: list[str]) -> list[dict]:
     return await _run_statement(statement, parameters)
 
 
+def _lakebase_available() -> bool:
+    return "postgres" in os.getenv("DATABASE_URL", "")
+
+
 async def _search_duplicates(keywords: list[str]) -> list[dict]:
-    conditions, parameters = [], []
-    for i, kw in enumerate(keywords):
-        name = f"p{i}"
-        conditions.append(f"lower(title) LIKE :{name}")
-        parameters.append({"name": name, "value": f"%{kw}%", "type": "STRING"})
-    statement = f"SELECT id, title FROM rrs WHERE {' OR '.join(conditions)} LIMIT 5"
-    return await _run_statement(statement, parameters)
+    """Live RR dedup check — queries Lakebase directly, not the SQL Warehouse (see module
+    docstring for why: the warehouse-backed copy is stale)."""
+    conditions, params = [], []
+    for kw in keywords:
+        conditions.append("lower(title) LIKE %s")
+        params.append(f"%{kw}%")
+    statement = f"SELECT id, title FROM rr_portal.rrs WHERE {' OR '.join(conditions)} LIMIT 5"
+    async with await psycopg.AsyncConnection.connect(os.environ["DATABASE_URL"]) as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(statement, params)
+            rows = await cur.fetchall()
+            cols = [d.name for d in cur.description]
+    return [dict(zip(cols, row)) for row in rows]
 
 
 async def ground_context(brief: str) -> tuple[list[dict], list[dict]]:
     """Returns (context_docs, duplicate_rrs) — grounds the draft in real UC tables, flags likely duplicate RRs."""
     keywords = _keywords(brief)
-    if _mock_mode() or not keywords:
+    if not keywords:
         return _MOCK_TABLES, _MOCK_DUPLICATES
-    try:
-        return await _search_tables(keywords), await _search_duplicates(keywords)
-    except Exception:
-        # ponytail: grounding is best-effort — a flaky warehouse shouldn't block drafting
-        return [], []
+
+    context_docs = _MOCK_TABLES
+    if not _mock_mode():
+        try:
+            context_docs = await _search_tables(keywords)
+        except Exception:
+            # ponytail: grounding is best-effort — a flaky warehouse shouldn't block drafting
+            context_docs = []
+
+    duplicate_rrs = _MOCK_DUPLICATES
+    if _lakebase_available():
+        try:
+            duplicate_rrs = await _search_duplicates(keywords)
+        except Exception:
+            # ponytail: same best-effort reasoning — a flaky Lakebase connection shouldn't block drafting
+            duplicate_rrs = []
+
+    return context_docs, duplicate_rrs

@@ -4,6 +4,14 @@
 // When showRevisions is true (developer mode), the footer gains Full Document
 // and Revisions nav buttons; the revisions view shows the actual flagged fields
 // from the reviewer's stage record rather than dummy data.
+//
+// KNOWN GAP (2026-09-21): DocumentSubmitFooter's "Submit for Review" button below only
+// flips local `submitted` state to show the read-only approval-tracking view (below) — it
+// never calls the backend. On RRFormPage specifically, this now sits alongside a real
+// submit action (RRFormPage's own "Submit to RR Team" button, which calls POST
+// /rrs/:id/submit), so this one is misleading there. Not fixed yet — used by 3 other pages
+// too (BugFixRRPage, MinorRRPage, RRDocumentFullPage), so needs a wider look before
+// relabeling/removing rather than a quick patch here.
 
 import { useState, useMemo } from "react";
 import { DocumentSubmitFooter } from "../pages/DocumentSubmitFooter";

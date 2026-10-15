@@ -9,9 +9,39 @@ A **Release Request (RR) Portal** — a role-based internal tool for managing da
 requests through their full lifecycle: drafting, documentation, approvals, deployment execution,
 and tracking.
 
-The project has a full backend with SQLite persistence and JWT auth. To run:
-- **Frontend**: `npm run dev` (port 5173)
-- **Backend**: `cd server && npm install && npm run dev` (port 3001)
+The project has a full backend with JWT auth, persisting directly to a **Databricks SQL
+Warehouse** (Delta tables) over the REST Statements API — no local database file, no ORM.
+
+## How to run this project
+
+Two processes, run separately — there is no single "start everything" script:
+
+1. **Check `.env` exists** at the repo root (`internship-UI-main/.env`, sibling to `package.json`,
+   not inside `server/`). It must set `JWT_SECRET`, `ALLOWED_ORIGINS`, `PORT`, `DATABRICKS_HOST`,
+   `DATABRICKS_TOKEN`, `DATABRICKS_SQL_PATH`. If missing, copy `.env.example` and fill it in —
+   without valid Databricks creds the backend blocks forever on schema init and never becomes
+   ready.
+2. **Before starting anything**, check whether the servers are already running (a prior session
+   may have left them up): `netstat -ano | grep -E ':3001|:5173'` (or just `curl
+   http://localhost:3001/health`). If both respond, nothing to do — don't spawn duplicates.
+3. **Backend** — `cd server && npm run dev` (port 3001). Reads `../.env` automatically via
+   `--env-file-if-exists`. Confirm ready with `curl http://localhost:3001/health` →
+   `{"ok":true}`.
+4. **Frontend** — from the repo root, `npm run dev` (port 5173, Vite).
+5. Log in at `http://localhost:5173` with any demo credential below.
+
+**Gotchas learned the hard way:**
+- Launch each with the harness's own backgrounding (e.g. `run_in_background: true` on the Bash
+  tool) and **no trailing `&`** in the command itself — appending `&` and *also* backgrounding
+  the tool call detaches the shell before it can be tracked, so the tool reports "exited code 0"
+  immediately even though the child process is still alive untracked. Confusing, and it leaves
+  orphaned processes if you then retry.
+- If a retry hits `EADDRINUSE` (port 3001) or "Port 5173 is in use, trying another one" (Vite
+  silently moves to 5174), the *original* launch likely already succeeded and is still serving —
+  check with `curl`/`netstat` before assuming failure. Kill the stray duplicate (`taskkill //PID
+  <pid> //F` on Windows), not the original.
+
+**Demo credentials** (one per role, seeded automatically):
 
 **Demo credentials** (one per role, seeded automatically):
 | username | password | role |
@@ -40,28 +70,60 @@ startup, so existing databases receive it without a re-seed.
 - Dark theme only (`bg-[#000000]` / `neutral-9xx` palette, blue accent `#2563eb`)
 
 ### Backend (`server/`)
-- **Hono** web framework + **@hono/node-server** on port 3001
+- **Hono** web framework + **@hono/node-server** on port 3001 (`index.ts`); a separate
+  `vercel.ts` entry exports the same `app` as a Fetch-API handler for Vercel's Node runtime
 - **Node v26** with `--experimental-strip-types` (native TypeScript, no transpile step)
-- **SQLite** via Node's native `node:sqlite` module (`DatabaseSync`) — no ORM
-- **JWT** via `jsonwebtoken` — tokens stored in `localStorage("rr_token")`, 7-day expiry
-- WAL mode + foreign keys enabled at startup
-- `server/db/client.ts` creates all tables and seeds demo data on first run
-- Routes: `server/routes/auth.ts`, `rrs.ts`, `chat.ts`, `teams.ts`, `tops.ts`
-- All routes (except `POST /auth/login`) require a valid `Authorization: Bearer <token>` header
+- **Databricks SQL Warehouse** as the persistence layer — `server/db/client.ts` talks to it
+  over the REST **SQL Statements API** (`POST /api/2.0/sql/statements`, polling for
+  RUNNING/PENDING), not a driver or ORM. Tables are Delta (`CREATE TABLE ... USING DELTA`
+  implicitly via warehouse defaults), and every read/write is an individual statement call —
+  there is no local database file.
+- **JWT** via `jsonwebtoken` — tokens stored in `localStorage("rr_token")`, 7-day expiry.
+  RS256 (asymmetric) once `JWT_PUBLIC_KEY`/`JWT_PRIVATE_KEY` are provisioned; HS256
+  (`JWT_SECRET`) still accepted so pre-rollout tokens keep working (`middleware/auth.ts`)
+- `server/db/client.ts` — `initSchema()` creates all tables (idempotent `CREATE TABLE IF NOT
+  EXISTS`), `seedIfEmpty()`/`ensureAdminUser()`/`ensureMyApprovalsSeeded()`/`ensureRRsSeeded()`
+  seed demo data, `ensureChatSenderColumns()` and `migratePasswordsIfNeeded()` are idempotent
+  forward-migrations for deployments predating those columns/formats — all run at boot in
+  `index.ts`/`vercel.ts` before the server is marked ready (`db/ready.ts`)
+- Routes: `server/routes/auth.ts`, `rrs.ts`, `chat.ts`, `teams.ts`, `tops.ts`, `arb.ts`,
+  `notifications.ts`, `approvals.ts` (two routers: outbound `approvalRequestsRouter`, inbound
+  `myApprovalsRouter`), `agents.ts` (proxies to the `rr-agent` Databricks App). Registered in
+  `server/app.ts`, not `index.ts` — `index.ts`/`vercel.ts` only wire up the entry point and DB
+  init.
+- All routes (except `POST /auth/login`) require a valid token — sent as `X-RR-Token` (the
+  Databricks Apps proxy strips `Authorization`) or falling back to `Authorization: Bearer`
 
 ## Entry point & top-level structure
 
 ```
 server/
-  index.ts                 — Hono app entry; registers routes; starts on port 3001
-  db/client.ts             — Opens/creates rr_portal.db; creates all tables; seeds demo data
-  middleware/auth.ts       — requireAuth middleware; JWT_SECRET; JWTPayload type
+  app.ts                    — Hono app: CORS/logger/health/debug, mounts all routers
+  index.ts                  — local/Node entry: serves built frontend, starts on port 3001,
+                              runs DB init (retried 3x) after the server is already listening
+  vercel.ts                 — Vercel entry: exports `app.fetch`; runs the same DB init once
+                              per cold start
+  db/
+    client.ts               — Databricks SQL Warehouse REST client (`query()`); initSchema();
+                              seed*/ensure* helpers; migration helpers
+    ready.ts                — `dbReady` promise / `setDbReady()`, gates routes on DB init
+  middleware/auth.ts        — requireAuth/requireRole middleware; JWT sign/verify; JWTPayload
+                              type; STAGE_ROLES; canApproveStage()
+  lib/
+    password.ts             — password hashing (bcrypt)
+    databricksAuth.ts        — service-principal token fetch for the rr-agent proxy
   routes/
     auth.ts                — POST /auth/login, GET /auth/me
     rrs.ts                 — CRUD for /rrs and /rrs/:id/stages
-    chat.ts                — GET/POST /rrs/:id/messages
+    chat.ts                — GET/POST/DELETE /rrs/:id/messages
     teams.ts               — GET/POST/DELETE /teams
     tops.ts                — GET/PATCH /rrs/:id/tops-info
+    arb.ts                  — GET/PUT /arb (per-user ARB number data)
+    notifications.ts        — GET/PATCH/DELETE /notifications, scoped to the caller's role
+    approvals.ts             — approvalRequestsRouter (/approval-requests) and
+                              myApprovalsRouter (/my-approvals): owned databases, source
+                              access requests, impact notifications, ARB meetings
+    agents.ts                — proxies /agents/* to the rr-agent Databricks App
 
 src/
   lib/

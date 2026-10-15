@@ -67,6 +67,11 @@ resources:
             scope: rr-portal
             key: sql-path
             permission: READ
+        - name: lakebase-password
+          secret:
+            scope: rr-portal
+            key: lakebase-password
+            permission: READ
 
     rr_agent:
       name: rr-agent
@@ -92,6 +97,11 @@ resources:
           secret:
             scope: rr-portal
             key: sql-path
+            permission: READ
+        - name: agent-database-url
+          secret:
+            scope: rr-portal
+            key: agent-database-url
             permission: READ
 
 targets:

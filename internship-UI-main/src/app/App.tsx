@@ -130,7 +130,7 @@ function PageContent({
       return <RRTeamManagerPage onRRClick={onOpenRR} />;
 
     case "rr-team":
-      return <RRTeamPage onRRClick={onOpenRR} />;
+      return <RRTeamPage role={role} onRRClick={onOpenRR} />;
 
     case "rr-dev-team":
       return <RRDevTeamPage role={role} onRRClick={onOpenRR} onNewRR={() => onNavigate("rr-form")} />;

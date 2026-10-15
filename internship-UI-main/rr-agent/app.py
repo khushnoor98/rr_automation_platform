@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
 import uuid
 from collections import defaultdict
@@ -18,7 +19,7 @@ from langgraph.types import Command
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from graph import SECTIONS, build_graph, chat_turn, validate_turn
+from graph import SECTIONS, build_graph, chat_turn, summarize_turn, validate_turn
 from observability import enable_tracing
 from models import (
     ApprovalsRoutedEvent,
@@ -72,9 +73,19 @@ async def lifespan(_: FastAPI):
     db_url = os.getenv("DATABASE_URL", "")
     if "postgres" in db_url:
         # M2: persistent checkpointer backed by Databricks Lakebase
+        from psycopg.rows import dict_row
         from psycopg_pool import AsyncConnectionPool
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-        pool = AsyncConnectionPool(conninfo=db_url, max_size=10, open=False)
+        # Matches AsyncPostgresSaver's own documented connection requirements (see its
+        # from_conn_string classmethod): autocommit=True — setup()'s migrations include
+        # `CREATE INDEX CONCURRENTLY`, which Postgres refuses inside a transaction block, and
+        # every pooled connection defaults to one otherwise; row_factory=dict_row — the saver's
+        # queries read columns by name; prepare_threshold=0 — server-side prepared statements
+        # don't play well with a connection pool cycling through many short-lived borrows.
+        pool = AsyncConnectionPool(
+            conninfo=db_url, max_size=10, open=False,
+            kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        )
         await pool.open()
         cp = AsyncPostgresSaver(pool)
         await cp.setup()  # idempotent: creates tables if absent
@@ -344,6 +355,14 @@ class ValidateBody(BaseModel):
     message: str = "validate all"
 
 
+class SummarizeBody(BaseModel):
+    rr_content: dict
+
+
+class SummarizeResponse(BaseModel):
+    summary_text: str
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 @app.post("/agents/stream")
@@ -374,6 +393,15 @@ async def agent_validate(body: ValidateBody, user: dict = Depends(verify_token))
     _check_thread_access(body.thread_id, user)
     audit_log.info("validate user=%s thread=%s role=%s", user.get("userId"), body.thread_id, body.reviewer_role)
     return await validate_turn(body.reviewer_role, body.form_state, body.message)
+
+
+@app.post("/agents/summarize", response_model=SummarizeResponse)
+async def agent_summarize(body: SummarizeBody, user: dict = Depends(verify_token)):
+    # Not thread-gated — a summary isn't part of the drafting/review thread, it's a one-shot
+    # call the Node backend makes on an RR the caller can already modify (checked there).
+    audit_log.info("summarize user=%s", user.get("userId"))
+    summary_text = await summarize_turn(body.rr_content)
+    return SummarizeResponse(summary_text=summary_text)
 
 
 @app.get("/agents/checkpoints/{thread_id}")
@@ -419,3 +447,17 @@ async def agent_restore(body: RestoreBody, user: dict = Depends(verify_token)):
             yield _sse(InterruptEvent(type="interrupt", reason="await_review", section=pending))
 
     return EventSourceResponse(gen())
+
+
+if __name__ == "__main__":
+    # `python app.py` for local dev (not `uvicorn app:app`). Windows-only: uvicorn's own
+    # loop factory hardcodes ProactorEventLoop on win32 (see uvicorn/loops/asyncio.py) —
+    # it does NOT consult asyncio.get_event_loop_policy(), so setting the ambient policy
+    # (the usual fix for this class of problem) has no effect on uvicorn specifically.
+    # psycopg's async pool (AsyncPostgresSaver, when DATABASE_URL is set) can't run under
+    # Proactor, so pass uvicorn's own `loop=` override instead — its supported mechanism
+    # for exactly this. No-op on Linux (Databricks Apps' actual deploy target via app.yaml's
+    # `uvicorn app:app`, which never hits this at all).
+    import uvicorn
+    loop = asyncio.SelectorEventLoop if sys.platform == "win32" else "auto"
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("AGENT_PORT", "8000")), loop=loop)

@@ -17,6 +17,7 @@ import { useCreateRR, useUpdateRR, useDeleteRR } from "../../../hooks/useRRs";
 import type { RRType } from "../sidebar/types";
 import { font, fontSemi } from "../../styles/tokens";
 import { useRRs, toDashboardItem } from "../../../hooks/useRRs";
+import { RRSummaryPanel } from "./RRSummaryPanel";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,7 @@ interface TopsDeploymentInfo {
 
 interface RRDashboardItem {
   id: string;
+  displayId: string;
   title: string;
   type: "Minor RR" | "Standard RR";
   status: RRStatus;
@@ -301,7 +303,7 @@ function ShareAccessModal({ onClose }: { onClose: () => void }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 const EMPTY_RR: RRDashboardItem = {
-  id: "", title: "", type: "Standard RR", status: "Pending",
+  id: "", displayId: "", title: "", type: "Standard RR", status: "Pending",
   eta: "", completion: 0, developers: [""], leads: [""], pdms: [""],
   documentApprovals: [], sourceApprovals: [
     { approver: "Source Approval",                 status: "pending" },
@@ -337,7 +339,13 @@ export function RRDashboardPage({
   newRR?: boolean;
 }) {
   const { data: serverRRs = [] } = useRRs();
-  const ALL_RRS = serverRRs.map(toDashboardItem) as RRDashboardItem[];
+  // readOnly is only ever used for the reviewer-role dashboard (rr-team/privacy/tops/rr-manager,
+  // see App.tsx's isRRTeamDashboard) — those roles shouldn't see another user's still-private,
+  // never-submitted draft (no display_id yet) just because GET /rrs returns every RR system-wide.
+  // The developer/pdm's own dashboard (readOnly=false) legitimately shows drafts — they're
+  // the owner still working on them.
+  const visibleRRs = readOnly ? serverRRs.filter((r) => r.display_id) : serverRRs;
+  const ALL_RRS = visibleRRs.map(toDashboardItem) as RRDashboardItem[];
 
   const [selectedId, setSelectedId] = useState(defaultSelectedId ?? ALL_RRS[0]?.id ?? "");
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -438,7 +446,7 @@ export function RRDashboardPage({
             />
           ) : (
             <p className={`text-sm text-neutral-500 mt-1 ${font}`}>
-              {selected.id} · {selected.title} · by {selected.createdBy} on {selected.createdDate}
+              {selected.displayId} · {selected.title} · by {selected.createdBy} on {selected.createdDate}
             </p>
           )}
         </div>
@@ -497,7 +505,7 @@ export function RRDashboardPage({
               </>
             ) : (
               <>
-                <span className="text-neutral-400 text-[12px]">{selected.id}</span>
+                <span className="text-neutral-400 text-[12px]">{selected.displayId}</span>
                 <span className="text-neutral-600">—</span>
                 <span className="max-w-[260px] truncate">{selected.title}</span>
               </>
@@ -525,7 +533,7 @@ export function RRDashboardPage({
                   <span className={`w-[14px] shrink-0 ${font}`}>
                     {!newRR && rr.id === selectedId && <CheckmarkFilled size={14} className="text-blue-400" />}
                   </span>
-                  <span className="text-neutral-500 text-[12px] shrink-0">{rr.id}</span>
+                  <span className="text-neutral-500 text-[12px] shrink-0">{rr.displayId}</span>
                   <span className={`flex-1 truncate ${font}`}>{rr.title}</span>
                   <span className={`shrink-0 text-[11px] px-2 py-0.5 rounded-full ${
                     rr.status === "In Progress" ? "bg-blue-900/30 text-blue-400" :
@@ -643,6 +651,12 @@ export function RRDashboardPage({
           <TeamPanel title="Lead Team"      members={leads}      onUpdate={setLeads}      readOnly={readOnly} />
           <TeamPanel title="PDM Team"       members={pdms}       onUpdate={setPdms}       readOnly={readOnly} />
         </div>
+      </div>
+
+      {/* ── AI Summary ───────────────────────────────────────────────── */}
+      <div className="mb-4">
+        <h2 className={`text-[11px] uppercase tracking-wide text-neutral-500 mb-2 px-0.5 ${font}`}>AI Summary</h2>
+        <RRSummaryPanel rrId={selected.id} />
       </div>
 
       {/* ── Approvals ────────────────────────────────────────────────── */}
@@ -798,7 +812,7 @@ export function RRDashboardPage({
             </div>
             <div className="px-5 py-4">
               <p className={`text-neutral-400 text-sm leading-relaxed ${font}`}>
-                <span className="text-neutral-200">{selected.id} — {selected.title}</span> will be permanently deleted. This cannot be undone.
+                <span className="text-neutral-200">{selected.displayId} — {selected.title}</span> will be permanently deleted. This cannot be undone.
               </p>
             </div>
             <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-neutral-800">

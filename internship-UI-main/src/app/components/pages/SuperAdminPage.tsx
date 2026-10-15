@@ -27,6 +27,7 @@ type PickerField    = "privacy" | "tops" | "deploy";
 
 interface AdminRR {
   id: string;
+  displayId: string;
   title: string;
   type: RRType;
   owner: string;
@@ -165,6 +166,7 @@ export function SuperAdminPage() {
 
   const rrs: AdminRR[] = serverRRs.map((rr) => ({
     id: rr.id,
+    displayId: rr.display_id ?? rr.id,
     title: rr.title,
     type: (rr.type as RRType) || "Normal RR",
     owner: rr.created_by ?? "—",
@@ -401,7 +403,7 @@ export function SuperAdminPage() {
               >
                 {/* ID */}
                 <div className="px-4 py-3.5">
-                  <span className={`text-[11px] text-neutral-400 ${font}`}>{rr.id}</span>
+                  <span className={`text-[11px] text-neutral-400 ${font}`}>{rr.displayId}</span>
                 </div>
 
                 {/* Title */}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckmarkFilled } from "@carbon/icons-react";
+import { CheckmarkFilled, Edit } from "@carbon/icons-react";
 import { inputClass } from "../../styles/tokens";
 import type { DraftCard as DraftCardType, DraftField, RRSection } from "../../../lib/agentTypes";
 
@@ -59,11 +59,18 @@ export function DraftCard({ card, index, onAccept, onEdit }: DraftCardProps) {
               />
             ) : (
               <button
-                className="text-neutral-200 text-xs flex-1 text-left hover:text-neutral-100 transition-colors font-['Lexend:Regular',_sans-serif]"
+                className="group text-neutral-200 text-xs flex-1 flex items-center gap-1.5 text-left hover:text-neutral-100 transition-colors font-['Lexend:Regular',_sans-serif] disabled:cursor-default"
                 onClick={() => !card.accepted && setEditingKey(field.key)}
+                disabled={card.accepted}
                 title={card.accepted ? undefined : "Click to edit"}
               >
-                {editValues[field.key] ?? field.value}
+                <span className="flex-1">{editValues[field.key] ?? field.value}</span>
+                {!card.accepted && (
+                  <Edit
+                    size={14}
+                    className="shrink-0 text-neutral-600 group-hover:text-neutral-300 transition-colors"
+                  />
+                )}
               </button>
             )}
           </div>

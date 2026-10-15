@@ -140,13 +140,13 @@ export function useAgentStream() {
     }
   }, []);
 
-  const start = useCallback((brief: string, repoRef?: string) => {
-    const threadId = threadIdRef.current || crypto.randomUUID();
-    threadIdRef.current = threadId;
+  const start = useCallback((brief: string, repoRef?: string, threadId?: string) => {
+    const id = threadId || threadIdRef.current || crypto.randomUUID();
+    threadIdRef.current = id;
     lastBriefRef.current = { brief, repoRef };
-    dispatch({ type: "INIT", threadId });
+    dispatch({ type: "INIT", threadId: id });
     runStream("/agents/stream", {
-      thread_id: threadId,
+      thread_id: id,
       brief,
       repo_ref: repoRef ?? "",
       auto_compact: autoCompactRef.current,

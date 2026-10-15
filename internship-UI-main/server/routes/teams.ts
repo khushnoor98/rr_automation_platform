@@ -46,7 +46,7 @@ teams.post("/", async (c) => {
   if (!body.name?.trim()) return c.json({ error: "name is required" }, 400);
 
   const id = crypto.randomUUID();
-  await query("INSERT INTO saved_teams (id, name, owner_id, created_at) VALUES (?, ?, ?, unix_timestamp())", [id, body.name.trim(), user.userId]);
+  await query("INSERT INTO saved_teams (id, name, owner_id) VALUES (?, ?, ?)", [id, body.name.trim(), user.userId]);
 
   if (body.members) {
     for (const e of body.members.developers ?? []) await query("INSERT INTO saved_team_members (team_id, role, email) VALUES (?, ?, ?)", [id, "developer", e]);
@@ -68,8 +68,8 @@ teams.delete("/:id", async (c) => {
   if (!rows[0]) return c.json({ error: "Team not found" }, 404);
   if (rows[0].owner_id !== user.userId) return c.json({ error: "Forbidden" }, 403);
 
-  await query("DELETE FROM saved_team_members WHERE team_id = ?", [id]);
-  await query("DELETE FROM saved_teams WHERE id = ?",             [id]);
+  // saved_team_members cascade-deletes with its team now — no manual cleanup needed.
+  await query("DELETE FROM saved_teams WHERE id = ?", [id]);
   return c.json({ deleted: id });
 });
 

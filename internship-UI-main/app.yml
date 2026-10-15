@@ -12,8 +12,20 @@ env:
     valueFrom: sql-path
   - name: DATABRICKS_SCHEMA
     value: "rr_portal"
+  # Lakebase (managed Postgres) - the operational store. Host/port/db/user are not secret;
+  # the password role's password is.
+  - name: LAKEBASE_HOST
+    value: "ep-muddy-pine-d8l9mete.database.us-east-2.cloud.databricks.com"
+  - name: LAKEBASE_PORT
+    value: "5432"
+  - name: LAKEBASE_DATABASE
+    value: "databricks_postgres"
+  - name: LAKEBASE_USER
+    value: "rr_portal_app"
+  - name: LAKEBASE_PASSWORD
+    valueFrom: lakebase-password
   # rr-agent's deployed Databricks App URL. This app's service principal
-  # (app-1z41mf rr-portal) has been granted CAN_USE on rr-agent so its auto-injected
+  # (rr-portal's app-NNNNNN service principal) has been granted CAN_USE on rr-agent so its auto-injected
   # DATABRICKS_CLIENT_ID/SECRET can call it server-to-server.
   - name: AGENT_APP_URL
-    value: "https://rr-agent-7474658244210367.aws.databricksapps.com"
+    value: "https://rr-agent-7474649871900080.aws.databricksapps.com"

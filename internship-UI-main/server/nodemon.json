@@ -1,0 +1,6 @@
+{
+  "watch": ["index.ts", "app.ts", "routes", "middleware", "db", "lib"],
+  "ext": "ts",
+  "ignore": ["node_modules", "**/node_modules/**"],
+  "exec": "node --experimental-strip-types --env-file-if-exists=../.env index.ts"
+}

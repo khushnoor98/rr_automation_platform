@@ -7,8 +7,9 @@ arb.use("*", requireAuth);
 
 arb.get("/", async (c) => {
   const user = c.get("user") as { userId: string };
-  const rows = await query<{ data: string }>("SELECT data FROM arb_numbers WHERE owner_id = ?", [user.userId]);
-  return c.json(rows[0] ? JSON.parse(rows[0].data) : {});
+  // data is JSONB now — pg parses it into a real object automatically, no JSON.parse needed.
+  const rows = await query<{ data: Record<string, unknown> }>("SELECT data FROM arb_numbers WHERE owner_id = ?", [user.userId]);
+  return c.json(rows[0]?.data ?? {});
 });
 
 arb.put("/", async (c) => {
@@ -19,9 +20,9 @@ arb.put("/", async (c) => {
   // Upsert — check-then-insert pattern
   const exists = (await query("SELECT 1 FROM arb_numbers WHERE owner_id = ?", [user.userId])).length > 0;
   if (exists) {
-    await query("UPDATE arb_numbers SET data = ?, updated_at = unix_timestamp() WHERE owner_id = ?", [data, user.userId]);
+    await query("UPDATE arb_numbers SET data = ?, updated_at = now() WHERE owner_id = ?", [data, user.userId]);
   } else {
-    await query("INSERT INTO arb_numbers (owner_id, data, updated_at) VALUES (?, ?, unix_timestamp())", [user.userId, data]);
+    await query("INSERT INTO arb_numbers (owner_id, data, updated_at) VALUES (?, ?, now())", [user.userId, data]);
   }
   return c.json(body);
 });

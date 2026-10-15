@@ -1,16 +1,16 @@
 import { Hono } from "hono";
 import { query } from "../db/client.ts";
-import { requireAuth, requireRole } from "../middleware/auth.ts";
+import { requireAuth, requireRole, type JWTPayload } from "../middleware/auth.ts";
 
-const tops = new Hono();
+const tops = new Hono<{ Variables: { user: JWTPayload } }>();
 tops.use("*", requireAuth);
 
 interface TopsRow {
   rr_id: string;
-  cr_number: string;
-  cr_executor: string;
-  cr_presentation_date: string;
-  planned_deployment: string;
+  cr_number: string | null;
+  cr_executor: string | null;
+  cr_presentation_date: string | null;
+  planned_deployment: string | null;
 }
 
 async function rrExists(id: string) {
@@ -24,13 +24,14 @@ tops.get("/:id/tops-info", async (c) => {
   if (!await rrExists(id)) return c.json({ error: "RR not found" }, 404);
 
   const rows = await query<TopsRow>("SELECT * FROM tops_deployment_info WHERE rr_id = ?", [id]);
-  return c.json(rows[0] ?? { rr_id: id, cr_number: "", cr_executor: "", cr_presentation_date: "", planned_deployment: "" });
+  return c.json(rows[0] ?? { rr_id: id, cr_number: null, cr_executor: null, cr_presentation_date: null, planned_deployment: null });
 });
 
 // ── PATCH /rrs/:id/tops-info ──────────────────────────────────────────────────
 
 tops.patch("/:id/tops-info", requireRole("tops"), async (c) => {
-  const id = c.req.param("id");
+  const user = c.get("user");
+  const id   = c.req.param("id");
   if (!await rrExists(id)) return c.json({ error: "RR not found" }, 404);
 
   const body = await c.req.json<{
@@ -40,13 +41,28 @@ tops.patch("/:id/tops-info", requireRole("tops"), async (c) => {
     planned_deployment?: string;
   }>();
 
+  // §7: a BCR code is issued through the permanent bcr_codes ledger before it can ever be
+  // written onto tops_deployment_info.cr_number (that column is a real FK to bcr_codes(cr_number)
+  // now) — this is what actually enforces "cannot be reused," not just a UNIQUE on this table.
+  if (body.cr_number !== undefined) {
+    try {
+      await query(
+        "INSERT INTO bcr_codes (cr_number, rr_id, issued_by) VALUES (?, ?, ?)",
+        [body.cr_number, id, user.userId]
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes("duplicate key")) {
+        return c.json({ error: `BCR code ${body.cr_number} has already been issued and cannot be reused` }, 409);
+      }
+      throw err;
+    }
+  }
+
   // Upsert — check-then-insert avoids MERGE syntax
   const exists = (await query("SELECT 1 FROM tops_deployment_info WHERE rr_id = ?", [id])).length > 0;
   if (!exists) {
-    await query(
-      "INSERT INTO tops_deployment_info (rr_id, cr_number, cr_executor, cr_presentation_date, planned_deployment) VALUES (?, '', '', '', '')",
-      [id]
-    );
+    await query("INSERT INTO tops_deployment_info (rr_id) VALUES (?)", [id]);
   }
 
   const allowed = ["cr_number", "cr_executor", "cr_presentation_date", "planned_deployment"] as const;
