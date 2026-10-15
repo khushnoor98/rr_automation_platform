@@ -1,3 +1,5 @@
+import { summarizeTable } from "../shared/tableData";
+
 export interface RevisionItem {
   id: string;
   sectionLabel: string;
@@ -59,6 +61,7 @@ export function flagsToRevisions(
       sectionLabel: sectionFor(key),
       fieldLabel: humanize(key),
       feedback,
-      currentResponse: typeof formData[key] === "string" ? (formData[key] as string) : "",
+      // table fields are saved as JSON — show their rows as text, not raw JSON
+      currentResponse: typeof formData[key] === "string" ? summarizeTable(formData[key] as string) : "",
     }));
 }

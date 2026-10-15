@@ -10,6 +10,33 @@ import { dividerClass, font, fontSemi } from "../../styles/tokens";
 import { useRR, useUpdateRR } from "../../../hooks/useRRs";
 
 const SECTION_KEYS = Object.keys(SECTION_META);
+
+// Share of the document's checks (every tab) that pass for what has been entered so far.
+function completionPct(formData: Record<string, string>): number {
+  const checks = SECTION_KEYS.flatMap((k) => evaluateFields(getSectionValidationFields(k, formData)));
+  return checks.length ? Math.round((checks.filter((c) => c.status === "pass").length / checks.length) * 100) : 0;
+}
+
+// The Privacy gate (process step 9) "confirms no PII exposure" — what to look at on this tab.
+function PrivacyChecklist() {
+  const items = [
+    "Every column that could identify a person (name, email, phone, account, DOB, address) has PII Flag set.",
+    "Sample values are masked or synthetic — no real personal data in the rows.",
+    "Each flagged column has a description that says why it is needed.",
+    "Retention (Table Information tab) is justified; over 1 year needs the approval mail attached.",
+  ];
+  return (
+    <div className="mb-6 rounded-xl border border-neutral-800 bg-neutral-950 px-4 py-3">
+      <p className={`text-xs text-neutral-400 mb-2 ${fontSemi}`}>What to verify</p>
+      <ul className="flex flex-col gap-1">
+        {items.map((t) => (
+          <li key={t} className={`text-[12px] text-neutral-500 flex gap-2 ${font}`}><span className="text-neutral-700">•</span>{t}</li>
+        ))}
+      </ul>
+      <p className={`text-[11px] text-neutral-600 mt-2 ${font}`}>Use the flag button beside a table to send it back to the developer with a comment.</p>
+    </div>
+  );
+}
 const SECTION_TABS = SECTION_KEYS.map((k) => SECTION_META[k].title);
 
 // ─── Document form panel ──────────────────────────────────────────────────────
@@ -25,9 +52,10 @@ interface DocumentFormProps {
   formData: Record<string, string>;
   onFormChange: (k: string, v: string) => void;
   onSave?: () => void;
+  rrLabel?: string;
 }
 
-function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave }: DocumentFormProps) {
+function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, rrLabel }: DocumentFormProps) {
   const isReviewer = mode === "reviewer";
   const [activeTab, setActiveTab] = useState(privacyOnly ? "Infosec" : SECTION_TABS[0]);
   const [showValidation, setShowValidation] = useState(false);
@@ -40,13 +68,13 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
         <div className="flex items-center justify-between mb-2">
           <div>
             <h1 className={`text-neutral-50 text-2xl font-semibold ${fontSemi}`}>
-              {privacyOnly ? "RR Document — Infosec Review" : isReviewer ? "RR Document Review — RR-2024-112" : "RR Document"}
+              {privacyOnly ? "RR Document — Infosec Review" : isReviewer ? `RR Document Review${rrLabel ? ` — ${rrLabel}` : ""}` : "RR Document"}
             </h1>
             <p className={`text-neutral-500 text-sm ${font}`}>
               {privacyOnly
                 ? "Sample data and data dictionary for security review"
                 : isReviewer
-                ? "Reviewing submission — all fields are read-only"
+                ? "Reviewing the author's submission — all fields are read-only"
                 : "Complete release request documentation — all sections in one page"}
             </p>
           </div>
@@ -70,7 +98,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
         </div>
 
         <div className="mt-4 mb-4">
-          <CompletionBar pct={isReviewer ? 100 : 35} />
+          <CompletionBar pct={completionPct(formData)} />
         </div>
 
         {!privacyOnly && (
@@ -80,6 +108,8 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
         )}
 
         <div className={dividerClass} />
+
+        {privacyOnly && <PrivacyChecklist />}
 
         <SectionContent
           section={activeKey}
@@ -105,7 +135,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
       <AIValidationModal
         open={showValidation}
         onClose={() => setShowValidation(false)}
-        checks={evaluateFields(getSectionValidationFields(activeKey))}
+        checks={evaluateFields(getSectionValidationFields(activeKey, formData))}
         title={`AI Validation Results — ${SECTION_META[activeKey]?.title ?? ""}`}
       />
     </div>
@@ -126,8 +156,14 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
   const { data: currentRR } = useRR(rrId ?? "");
   const updateRR = useUpdateRR();
 
+  // The fields (TextArea, EditableTable) read their starting value once, when they mount, so the
+  // form must not mount until the saved content is in state: loadedFor flips in the same update as
+  // setFormData and is part of the form's key, which remounts it with the real data.
+  const [loadedFor, setLoadedFor] = useState("");
   useEffect(() => {
-    if (currentRR?.form_data) setFormData(currentRR.form_data as Record<string, string>);
+    if (!currentRR) return;
+    setFormData((currentRR.form_data ?? {}) as Record<string, string>);
+    setLoadedFor(currentRR.id);
   }, [currentRR?.id]);
 
   function handleSave() {
@@ -147,7 +183,8 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
       rrId={rrId}
     >
       <DocumentForm
-        key={currentRR ? rrId + "-loaded" : rrId ?? "new"}
+        key={`${rrId ?? "new"}-${loadedFor}`}
+        rrLabel={currentRR?.display_id ?? undefined}
         mode={mode}
         privacyOnly={privacyOnly}
         flags={flags}

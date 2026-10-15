@@ -11,11 +11,10 @@ import {
 import { FieldFlagButton } from "./FieldFlagButton";
 import { inputClass, labelClass, dividerClass, font } from "../../styles/tokens";
 import type { FieldToValidate } from "../shared/validation";
+import { tableHasData } from "../shared/tableData";
 
 // ─── Execution step field ─────────────────────────────────────────────────────
 // Local to this file — used only by SectionContent's "execution-steps" case.
-
-type StepStatus = "complete" | "error" | "pending";
 
 function StepField({
   num,
@@ -24,14 +23,17 @@ function StepField({
   isTable,
   columns,
   readOnly,
+  value,
+  onChange,
 }: {
   num: number;
   label: string;
   hint: string;
   isTable?: boolean;
   columns?: string[];
-  status?: StepStatus;
   readOnly?: boolean;
+  value?: string;
+  onChange?: (v: string) => void;
 }) {
   return (
     <Field label="">
@@ -42,20 +44,13 @@ function StepField({
         </span>
       </label>
       {isTable && columns ? (
-        <EditableTable columns={columns} readOnly={readOnly} />
+        <EditableTable columns={columns} readOnly={readOnly} value={value} onChange={onChange} />
       ) : (
-        <TextArea placeholder={hint} rows={2} readOnly={readOnly} />
+        <TextArea placeholder={hint} rows={2} readOnly={readOnly} defaultValue={value ?? ""} onChange={onChange} />
       )}
     </Field>
   );
 }
-
-// ─── Test statistics ──────────────────────────────────────────────────────────
-const TEST_STATS = [
-  { id: "TC-001", desc: "Load validation – source row count match", expected: "1,245,320 rows", actual: "1,245,320 rows", status: "PASS", by: "D. Sharma" },
-  { id: "TC-002", desc: "Data type integrity check on all columns", expected: "No type mismatch", actual: "No type mismatch", status: "PASS", by: "A. Patel" },
-  { id: "TC-003", desc: "Null value threshold < 0.01%", expected: "< 0.01% nulls", actual: "0.003% nulls", status: "PASS", by: "R. Singh" },
-];
 
 // ─── Section content map ──────────────────────────────────────────────────────
 export const SECTION_META: Record<string, { title: string; subtitle: string }> = {
@@ -92,7 +87,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
             <TextArea
               placeholder="Describe the business need driving this change..."
               rows={3}
-              defaultValue={reviewerMode ? "Migrate customer transaction data to the new lakehouse architecture for faster downstream analytics and SLA compliance." : (formData?.["intro-brief"] ?? "")}
+              defaultValue={formData?.["intro-brief"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("intro-brief", v)}
             />
@@ -100,7 +95,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <Field label="Business Description of Change" flagButton={flag("intro-desc")}>
             <TextArea
               placeholder="Summarize the system or process change being implemented..."
-              defaultValue={reviewerMode ? "Refactor the nightly ETL pipeline (CUST_TXNS_DAILY) to read from Oracle DB2 via JDBC and write Parquet to HDFS zone /data/curated/cust_transactions/." : (formData?.["intro-desc"] ?? "")}
+              defaultValue={formData?.["intro-desc"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("intro-desc", v)}
             />
@@ -108,32 +103,32 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <Field label="Business Benefits" flagButton={flag("intro-benefits")}>
             <TextArea
               placeholder="List expected benefits: cost savings, SLA improvement..."
-              defaultValue={reviewerMode ? "30% reduction in query latency; meets new T+1 SLA requirement; removes dependency on legacy Oracle warehouse." : (formData?.["intro-benefits"] ?? "")}
+              defaultValue={formData?.["intro-benefits"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("intro-benefits", v)}
             />
           </Field>
           <div className={dividerClass} />
           <Field label="List of KPIs" flagButton={flag("intro-kpis")}>
-            <EditableTable columns={["KPI Name", "Target Value", "Measurement Method", "Owner"]} readOnly={reviewerMode} />
+            <EditableTable columns={["KPI Name", "Target Value", "Measurement Method", "Owner"]} readOnly={reviewerMode} value={formData?.["intro-kpis"]} onChange={(v) => onFormChange?.("intro-kpis", v)} />
           </Field>
           <Field label="Purpose and Scope" flagButton={flag("intro-scope")}>
             <TextArea
               placeholder="Define in-scope and out-of-scope components..."
-              defaultValue={reviewerMode ? "In scope: CUST_TXNS_DAILY pipeline, Oracle source, HDFS target. Out of scope: downstream Hive views (separate RR)." : (formData?.["intro-scope"] ?? "")}
+              defaultValue={formData?.["intro-scope"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("intro-scope", v)}
             />
           </Field>
           <div className={dividerClass} />
           <Field label="Details of Components Used" flagButton={flag("intro-components")}>
-            <EditableTable columns={["Component", "Version", "Environment", "Owner"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Component", "Version", "Environment", "Owner"]} readOnly={reviewerMode} value={formData?.["intro-components"]} onChange={(v) => onFormChange?.("intro-components", v)} />
           </Field>
           <Field label="Checklist – Scripts" flagButton={flag("intro-scripts")}>
-            <EditableTable columns={["Script Name", "Type", "Status", "Approver"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Script Name", "Type", "Status", "Approver"]} readOnly={reviewerMode} value={formData?.["intro-scripts"]} onChange={(v) => onFormChange?.("intro-scripts", v)} />
           </Field>
           <Field label="Checklist – Deployment & DAG Files" flagButton={flag("intro-dag")}>
-            <EditableTable columns={["File Name", "Path", "Version", "Validated"]} readOnly={reviewerMode} />
+            <EditableTable columns={["File Name", "Path", "Version", "Validated"]} readOnly={reviewerMode} value={formData?.["intro-dag"]} onChange={(v) => onFormChange?.("intro-dag", v)} />
           </Field>
         </div>
       );
@@ -142,14 +137,14 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
       return (
         <div className="flex flex-col gap-4">
           <Field label="Source Path → Destination Path" flagButton={flag("paths-source")}>
-            <EditableTable columns={["Source System", "Source Path", "Destination", "Target Path", "Format"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Source System", "Source Path", "Destination", "Target Path", "Format"]} readOnly={reviewerMode} value={formData?.["paths-source"]} onChange={(v) => onFormChange?.("paths-source", v)} />
           </Field>
           <div className={dividerClass} />
           <Field label="Kafka Topics Created" flagButton={flag("paths-kafka")}>
-            <EditableTable columns={["Topic Name", "Partitions", "Retention", "Producer", "Consumer"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Topic Name", "Partitions", "Retention", "Producer", "Consumer"]} readOnly={reviewerMode} value={formData?.["paths-kafka"]} onChange={(v) => onFormChange?.("paths-kafka", v)} />
           </Field>
           <Field label="ES Index Created" flagButton={flag("paths-es")}>
-            <EditableTable columns={["Index Name", "Shards", "Replicas", "Mapping Version", "Status"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Index Name", "Shards", "Replicas", "Mapping Version", "Status"]} readOnly={reviewerMode} value={formData?.["paths-es"]} onChange={(v) => onFormChange?.("paths-es", v)} />
           </Field>
         </div>
       );
@@ -168,32 +163,32 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           </Field>
           <div className={dividerClass} />
           <Field label="Source Table Name" flagButton={flag("tbl-src-name")}>
-            <EditableTable columns={["DB", "Schema", "Table Name", "Row Count", "Refresh Frequency"]} readOnly={reviewerMode} />
+            <EditableTable columns={["DB", "Schema", "Table Name", "Row Count", "Refresh Frequency"]} readOnly={reviewerMode} value={formData?.["tbl-src-name"]} onChange={(v) => onFormChange?.("tbl-src-name", v)} />
           </Field>
           <Field label="Final / Intermediate Table Name & Description" flagButton={flag("tbl-final-name")}>
-            <EditableTable columns={["Layer", "Table Name", "Description", "Owner", "Partition Key"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Layer", "Table Name", "Description", "Owner", "Partition Key"]} readOnly={reviewerMode} value={formData?.["tbl-final-name"]} onChange={(v) => onFormChange?.("tbl-final-name", v)} />
           </Field>
           <Field label="Job Mapping" flagButton={flag("tbl-job-mapping")}>
-            <EditableTable columns={["Job Name", "Source", "Target", "Schedule", "SLA"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Job Name", "Source", "Target", "Schedule", "SLA"]} readOnly={reviewerMode} value={formData?.["tbl-job-mapping"]} onChange={(v) => onFormChange?.("tbl-job-mapping", v)} />
           </Field>
           <div className={dividerClass} />
           <Field label="Data Dictionary of All Tables" flagButton={flag("tbl-dict")}>
-            <EditableTable columns={["Column", "Data Type", "Nullable", "Description", "PII Flag"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Column", "Data Type", "Nullable", "Description", "PII Flag"]} readOnly={reviewerMode} value={formData?.["tbl-dict"]} onChange={(v) => onFormChange?.("tbl-dict", v)} />
           </Field>
           <Field label="Final / Intermediate Table Sample" flagButton={flag("tbl-sample")}>
-            <EditableTable columns={["Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} value={formData?.["tbl-sample"]} onChange={(v) => onFormChange?.("tbl-sample", v)} />
           </Field>
           <Field label="Sample Data" flagButton={flag("tbl-sample-data")}>
-            <EditableTable columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} value={formData?.["tbl-sample-data"]} onChange={(v) => onFormChange?.("tbl-sample-data", v)} />
           </Field>
           <Field label="Final / Intermediate Table Data Frequency" flagButton={flag("tbl-freq")}>
-            <EditableTable columns={["Table", "Update Freq", "Volume (rows/day)", "Peak Time"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Table", "Update Freq", "Volume (rows/day)", "Peak Time"]} readOnly={reviewerMode} value={formData?.["tbl-freq"]} onChange={(v) => onFormChange?.("tbl-freq", v)} />
           </Field>
           <div className={dividerClass} />
           <Field label="Retention Period" flagButton={flag("tbl-retention")}>
             <TextArea
               placeholder="Define data retention policy: hot/cold/archive thresholds..."
-              defaultValue={reviewerMode ? "Hot: 90 days (HDFS curated zone). Cold: 1 year (archival S3). Deletion: automated after 3 years per data governance policy DG-2024-07." : (formData?.["tbl-retention"] ?? "")}
+              defaultValue={formData?.["tbl-retention"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("tbl-retention", v)}
             />
@@ -201,7 +196,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <Field label="ARB Detail" flagButton={flag("tbl-arb")}>
             <TextArea
               placeholder="Architecture Review Board submission reference and approval date..."
-              defaultValue={reviewerMode ? "ARB submission ARB-2024-0419 approved 2024-10-12. Reference ticket: ARCH-8821." : (formData?.["tbl-arb"] ?? "")}
+              defaultValue={formData?.["tbl-arb"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("tbl-arb", v)}
             />
@@ -217,7 +212,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           </Field>
           <div className={dividerClass} />
           <Field label="Reference Data" flagButton={flag("dfd-ref")}>
-            <EditableTable columns={["Reference Dataset", "Source System", "Version", "Owner", "Last Validated"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Reference Dataset", "Source System", "Version", "Owner", "Last Validated"]} readOnly={reviewerMode} value={formData?.["dfd-ref"]} onChange={(v) => onFormChange?.("dfd-ref", v)} />
           </Field>
         </div>
       );
@@ -231,19 +226,19 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <Field label="Dashboards & Reports Currently Running" flagButton={flag("dlv-dashboards")}>
             <TextArea
               placeholder="List all live dashboards impacted by this change..."
-              defaultValue={reviewerMode ? "CUST_TXNS_DAILY Tableau report (stakeholders: Finance, Analytics); Looker dashboard LP-112 (refresh every 4h)." : (formData?.["dlv-dashboards"] ?? "")}
+              defaultValue={formData?.["dlv-dashboards"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("dlv-dashboards", v)}
             />
           </Field>
           <div className={dividerClass} />
           <Field label="Reconciliation Control Logs" flagButton={flag("dlv-recon")}>
-            <EditableTable columns={["Control ID", "Type", "Source", "Target", "Threshold", "Status"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Control ID", "Type", "Source", "Target", "Threshold", "Status"]} readOnly={reviewerMode} value={formData?.["dlv-recon"]} onChange={(v) => onFormChange?.("dlv-recon", v)} />
           </Field>
           <Field label="Impact Analysis" flagButton={flag("dlv-impact")}>
             <TextArea
               placeholder="Describe downstream system impacts, data lineage changes..."
-              defaultValue={reviewerMode ? "Downstream Hive views (VIEW_CUST_DAILY, VIEW_CUST_MONTHLY) will need partition refresh after cutover. No schema-breaking changes. Data lineage updated in Collibra." : (formData?.["dlv-impact"] ?? "")}
+              defaultValue={formData?.["dlv-impact"] ?? ""}
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("dlv-impact", v)}
             />
@@ -254,19 +249,19 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
     case "execution-steps":
       return (
         <div className="flex flex-col gap-4">
-          <StepField num={1}  label="Pre Execution Steps"         hint="Validate environment, confirm backup snapshots, notify stakeholders..."            status="complete" readOnly={reviewerMode} />
-          <StepField num={2}  label="CI/CD Location"              hint="" isTable columns={["Pipeline", "Repo URL", "Branch", "Approver", "Last Deployed"]} status="complete" readOnly={reviewerMode} />
-          <StepField num={3}  label="Execution Steps"             hint="Step-by-step ordered execution guide with commands..."                            status="complete" readOnly={reviewerMode} />
-          <StepField num={4}  label="AD Group / User Information"  hint="AD groups required, user accounts, service account names..."                      status="complete" readOnly={reviewerMode} />
-          <StepField num={5}  label="Application Team Steps"      hint="App team configuration changes and restart procedures..."                         status="complete" readOnly={reviewerMode} />
-          <StepField num={6}  label="Hadoop Admin Team Steps"     hint="HDFS permission grants, queue configuration, namenode steps..."                   status="complete" readOnly={reviewerMode} />
-          <StepField num={7}  label="Database Team Steps"         hint="DDL execution, index creation, statistics update commands..."                     status="complete" readOnly={reviewerMode} />
-          <StepField num={8}  label="Middleware Team Steps"       hint="MQ configuration, topic creation, connectivity testing..."                        status="complete" readOnly={reviewerMode} />
-          <StepField num={9}  label="Reprocessing Steps (Failure)" hint="Define failure detection criteria and reprocessing triggers..."                   status="error"   readOnly={reviewerMode} />
-          <StepField num={10} label="AD Group / User Info (Table)" hint="" isTable columns={["AD Group", "Permission Level", "Environment", "Expiry"]}     status="complete" readOnly={reviewerMode} />
-          <StepField num={11} label="Sanity Steps"                hint="Validation queries and checks post-deployment..."                                  status="complete" readOnly={reviewerMode} />
-          <StepField num={12} label="Rollback Steps"              hint="Step-by-step rollback instructions if deployment fails..."                         status="error"   readOnly={reviewerMode} />
-          <StepField num={13} label="Data Migration"              hint="Historical data migration approach and cutover plan..."                            status="complete" readOnly={reviewerMode} />
+          <StepField num={1}  label="Pre Execution Steps"         hint="Validate environment, confirm backup snapshots, notify stakeholders..." value={formData?.["exec-1"]} onChange={(v) => onFormChange?.("exec-1", v)} readOnly={reviewerMode} />
+          <StepField num={2}  label="CI/CD Location"              hint="" isTable columns={["Pipeline", "Repo URL", "Branch", "Approver", "Last Deployed"]} value={formData?.["exec-2"]} onChange={(v) => onFormChange?.("exec-2", v)} readOnly={reviewerMode} />
+          <StepField num={3}  label="Execution Steps"             hint="Step-by-step ordered execution guide with commands..." value={formData?.["exec-3"]} onChange={(v) => onFormChange?.("exec-3", v)} readOnly={reviewerMode} />
+          <StepField num={4}  label="AD Group / User Information"  hint="AD groups required, user accounts, service account names..." value={formData?.["exec-4"]} onChange={(v) => onFormChange?.("exec-4", v)} readOnly={reviewerMode} />
+          <StepField num={5}  label="Application Team Steps"      hint="App team configuration changes and restart procedures..." value={formData?.["exec-5"]} onChange={(v) => onFormChange?.("exec-5", v)} readOnly={reviewerMode} />
+          <StepField num={6}  label="Hadoop Admin Team Steps"     hint="HDFS permission grants, queue configuration, namenode steps..." value={formData?.["exec-6"]} onChange={(v) => onFormChange?.("exec-6", v)} readOnly={reviewerMode} />
+          <StepField num={7}  label="Database Team Steps"         hint="DDL execution, index creation, statistics update commands..." value={formData?.["exec-7"]} onChange={(v) => onFormChange?.("exec-7", v)} readOnly={reviewerMode} />
+          <StepField num={8}  label="Middleware Team Steps"       hint="MQ configuration, topic creation, connectivity testing..." value={formData?.["exec-8"]} onChange={(v) => onFormChange?.("exec-8", v)} readOnly={reviewerMode} />
+          <StepField num={9}  label="Reprocessing Steps (Failure)" hint="Define failure detection criteria and reprocessing triggers..." value={formData?.["exec-9"]} onChange={(v) => onFormChange?.("exec-9", v)} readOnly={reviewerMode} />
+          <StepField num={10} label="AD Group / User Info (Table)" hint="" isTable columns={["AD Group", "Permission Level", "Environment", "Expiry"]} value={formData?.["exec-10"]} onChange={(v) => onFormChange?.("exec-10", v)} readOnly={reviewerMode} />
+          <StepField num={11} label="Sanity Steps"                hint="Validation queries and checks post-deployment..." value={formData?.["exec-11"]} onChange={(v) => onFormChange?.("exec-11", v)} readOnly={reviewerMode} />
+          <StepField num={12} label="Rollback Steps"              hint="Step-by-step rollback instructions if deployment fails..." value={formData?.["exec-12"]} onChange={(v) => onFormChange?.("exec-12", v)} readOnly={reviewerMode} />
+          <StepField num={13} label="Data Migration"              hint="Historical data migration approach and cutover plan..." value={formData?.["exec-13"]} onChange={(v) => onFormChange?.("exec-13", v)} readOnly={reviewerMode} />
           <div className={dividerClass} />
           <Field label="Infosec Approval" flagButton={flag("exec-infosec")}>
             <AutomatedField hint="Auto-populated after security review workflow completion" />
@@ -274,7 +269,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <Field label="Ranger Policies" flagButton={flag("exec-ranger")}>
             <AutomatedField hint="Auto-fetched from Ranger admin API after policy creation" />
           </Field>
-          <StepField num={16} label="Reprocess Failed Job" hint="Commands and runbook for reprocessing failed Airflow jobs..." status="pending" readOnly={reviewerMode} />
+          <StepField num={16} label="Reprocess Failed Job" hint="Commands and runbook for reprocessing failed Airflow jobs..." value={formData?.["exec-16"]} onChange={(v) => onFormChange?.("exec-16", v)} readOnly={reviewerMode} />
         </div>
       );
 
@@ -287,34 +282,14 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
             <ScreenshotCard label="Airflow Screenshot"         hint="Upload DAG run status" />
             <ScreenshotCard label="Test Results Overview"      hint="Upload summary screenshot" />
           </div>
-          <div className="border border-neutral-800 rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-neutral-800 bg-neutral-900">
-              <p className={`text-[13px] font-medium text-neutral-50 ${font}`}>Dev Test Statistics</p>
-            </div>
-            <table className={`w-full text-[12px] ${font}`}>
-              <thead>
-                <tr className="border-b border-neutral-800 bg-neutral-900/60">
-                  {["Test Case ID", "Description", "Expected Result", "Actual Result", "Status", "Executed By"].map((h) => (
-                    <th key={h} className="px-4 py-2.5 text-left text-neutral-500 font-medium whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {TEST_STATS.map((row) => (
-                  <tr key={row.id} className="border-b border-neutral-800 last:border-0 hover:bg-neutral-900/40 transition-colors">
-                    <td className="px-4 py-2.5 text-neutral-400">{row.id}</td>
-                    <td className="px-4 py-2.5 text-neutral-300">{row.desc}</td>
-                    <td className="px-4 py-2.5 text-neutral-400">{row.expected}</td>
-                    <td className="px-4 py-2.5 text-neutral-400">{row.actual}</td>
-                    <td className="px-4 py-2.5">
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-green-900/40 text-green-400">{row.status}</span>
-                    </td>
-                    <td className="px-4 py-2.5 text-neutral-400">{row.by}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Field label="Dev Test Statistics" flagButton={flag("test-stats")}>
+            <EditableTable
+              columns={["Test Case ID", "Description", "Expected Result", "Actual Result", "Status", "Executed By"]}
+              readOnly={reviewerMode}
+              value={formData?.["test-stats"]}
+              onChange={(v) => onFormChange?.("test-stats", v)}
+            />
+          </Field>
         </div>
       );
 
@@ -322,11 +297,11 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
       return (
         <div className="flex flex-col gap-4">
           <Field label="Sample Data" flagButton={flag("infosec-sample")}>
-            <EditableTable columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Table Name", "Column Name", "Sample Value 1", "Sample Value 2", "Sample Value 3"]} readOnly={reviewerMode} value={formData?.["infosec-sample"]} onChange={(v) => onFormChange?.("infosec-sample", v)} />
           </Field>
           <div className={dividerClass} />
           <Field label="Data Dictionary" flagButton={flag("infosec-dict")}>
-            <EditableTable columns={["Column", "Data Type", "Nullable", "Description", "PII Flag"]} readOnly={reviewerMode} />
+            <EditableTable columns={["Column", "Data Type", "Nullable", "Description", "PII Flag"]} readOnly={reviewerMode} value={formData?.["infosec-dict"]} onChange={(v) => onFormChange?.("infosec-dict", v)} />
           </Field>
         </div>
       );
@@ -340,7 +315,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
 // Mirrors the fields rendered in SectionContent above. Text fields use the same
 // mock reviewer content as a stand-in for "what was actually submitted" — swap
 // for real per-RR data if/when this page starts reading live submissions.
-export function getSectionValidationFields(section: string): FieldToValidate[] {
+function baseValidationFields(section: string): FieldToValidate[] {
   switch (section) {
     case "introduction":
       return [
@@ -408,7 +383,7 @@ export function getSectionValidationFields(section: string): FieldToValidate[] {
         { key: "exec-13", label: "13. Data Migration", kind: "status", status: "pass" },
         { key: "exec-infosec", label: "Infosec Approval", kind: "automated" },
         { key: "exec-ranger", label: "Ranger Policies", kind: "automated" },
-        { key: "exec-16", label: "16. Reprocess Failed Job", kind: "status", status: "warning" },
+        { key: "exec-16", label: "16. Reprocess Failed Job", kind: "status", required: false },
       ];
 
     case "test-results":
@@ -417,7 +392,7 @@ export function getSectionValidationFields(section: string): FieldToValidate[] {
         { key: "test-screenshot-tuning", label: "Dr. Elephant (Tuning Tool)", kind: "upload", required: false },
         { key: "test-screenshot-airflow", label: "Airflow Screenshot", kind: "upload", required: false },
         { key: "test-screenshot-overview", label: "Test Results Overview", kind: "upload" },
-        { key: "test-stats", label: "Dev Test Statistics", kind: "text", value: `${TEST_STATS.length} test cases recorded, all passing.` },
+        { key: "test-stats", label: "Dev Test Statistics", kind: "table" },
       ];
 
     case "infosec":
@@ -429,6 +404,23 @@ export function getSectionValidationFields(section: string): FieldToValidate[] {
     default:
       return [];
   }
+}
+
+// Evaluated against what the author actually entered: text fields by their content, tables by
+// whether any cell has text, and the execution steps (which used to carry hard-coded
+// pass/fail badges) the same way.
+const TABLE_STEPS = new Set(["exec-2", "exec-10"]);
+
+export function getSectionValidationFields(section: string, formData: Record<string, string> = {}): FieldToValidate[] {
+  return baseValidationFields(section).map((f): FieldToValidate => {
+    const v = formData[f.key];
+    if (f.kind === "table" || (f.kind === "status" && TABLE_STEPS.has(f.key))) {
+      return { ...f, kind: "table", value: tableHasData(v) ? "rows" : "" };
+    }
+    if (f.kind === "status") return { ...f, kind: "text", status: undefined, value: v ?? "", minLength: 1 };
+    if (f.kind === "text" || f.kind === "short") return { ...f, value: v ?? f.value };
+    return f;
+  });
 }
 
 // ─── Main export ──────────────────────────────────────────────────────────────

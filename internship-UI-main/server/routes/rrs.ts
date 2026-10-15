@@ -266,9 +266,31 @@ function mapAggregatedRow(row: EnrichedRRRow) {
   };
 }
 
+// Document content (the RR Document tabs) lives in rr_document_sections as one text value per
+// field key — plain text for prose, a JSON string for table fields. Returned as `form_data` on
+// single-RR reads only; the list endpoint stays light.
 async function fetchEnrichedById(id: string) {
   const rows = await query<EnrichedRRRow>(`${RR_SELECT} WHERE r.id = ?`, [id]);
-  return rows[0] ? mapAggregatedRow(rows[0]) : null;
+  if (!rows[0]) return null;
+  const docs = await query<{ field_key: string; value: string }>(
+    "SELECT field_key, value FROM rr_document_sections WHERE rr_id = ?", [id]
+  );
+  return { ...mapAggregatedRow(rows[0]), form_data: Object.fromEntries(docs.map((d) => [d.field_key, d.value])) };
+}
+
+const DOC_KEY = /^[A-Za-z0-9._-]{1,80}$/;
+const DOC_VALUE_MAX = 200_000;
+
+// Upserts the given keys in ONE statement (a statement per key would be ~250ms each against
+// Lakebase). Keys not mentioned are left alone, so saving one tab never wipes another.
+async function saveDocumentFields(rrId: string, fields: Record<string, string>, userId: string) {
+  await query(
+    `INSERT INTO rr_document_sections (rr_id, section, field_key, value, updated_by)
+     SELECT ?::uuid, split_part(key, '-', 1), key, value, ?::uuid FROM jsonb_each_text(?::jsonb)
+     ON CONFLICT (rr_id, field_key) DO UPDATE
+       SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [rrId, userId, JSON.stringify(fields)]
+  );
 }
 
 type EnrichedRR = NonNullable<Awaited<ReturnType<typeof fetchEnrichedById>>>;
@@ -548,6 +570,7 @@ rrs.patch("/:id", async (c) => {
     task_id?: string;
     arb_number?: string;
     use_case_number?: string;
+    form_data?: Record<string, string>;
     eta?: string;
     eta_change_reason?: string;
     rr_team_member?: string;
@@ -586,6 +609,11 @@ rrs.patch("/:id", async (c) => {
     "actual_dev_effort_hours", "actual_release_effort_hours",
     "original_estimate_hours", "remaining_hours", "completed_hours",
   ] as const;
+  if (body.form_data !== undefined) {
+    const bad = Object.entries(body.form_data).find(([k, v]) => !DOC_KEY.test(k) || typeof v !== "string" || v.length > DOC_VALUE_MAX);
+    if (bad) return c.json({ error: `Invalid document field "${bad[0].slice(0, 40)}"` }, 400);
+  }
+
   // User Story / Feature / Task IDs are Azure DevOps work-item IDs. Until that integration exists
   // there is nothing to look them up in, so at least reject obvious junk: letters, digits, dot,
   // dash, underscore, up to 40 characters ("1234", "US-1234"). Empty clears the field.
@@ -618,6 +646,10 @@ rrs.patch("/:id", async (c) => {
   }
 
   await query(`UPDATE rrs SET ${sets.join(", ")} WHERE id = ?`, [...vals, id]);
+
+  if (body.form_data !== undefined && Object.keys(body.form_data).length) {
+    await saveDocumentFields(id, body.form_data, user.userId);
+  }
 
   if (body.use_case_number !== undefined) {
     if (body.use_case_number === "") {

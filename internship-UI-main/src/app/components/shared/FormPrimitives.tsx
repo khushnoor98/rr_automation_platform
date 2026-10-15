@@ -3,6 +3,7 @@
 // Import from here to avoid copy-pasting primitives across page files.
 
 import { useState, useRef } from "react";
+import { parseTableRows } from "./tableData";
 import {
   Add,
   TrashCan,
@@ -254,19 +255,24 @@ export function TextArea({ placeholder, rows = 3, minChars, defaultValue, readOn
 
 // ─── Editable table ───────────────────────────────────────────────────────────
 
-export function EditableTable({ columns, readOnly }: { columns: string[]; readOnly?: boolean }) {
-  const [rows, setRows] = useState<Record<string, string>[]>([
-    Object.fromEntries(columns.map((c) => [c, ""])),
-  ]);
+// `value` / `onChange` are optional: pass them and the table starts from the saved JSON rows and
+// reports every edit back as JSON (see shared/tableData.ts); leave them off and it behaves as
+// before — local state only — which is what the Minor RR and Bug Fix pages still rely on.
+export function EditableTable({
+  columns, readOnly, value, onChange,
+}: { columns: string[]; readOnly?: boolean; value?: string; onChange?: (json: string) => void }) {
+  const blankRow = () => Object.fromEntries(columns.map((c) => [c, ""]));
+  const [rows, setRows] = useState<Record<string, string>[]>(() => parseTableRows(value, columns) ?? [blankRow()]);
 
+  const commit = (next: Record<string, string>[]) => {
+    setRows(next);
+    onChange?.(JSON.stringify(next));
+  };
   const update = (ri: number, col: string, val: string) =>
-    setRows((prev) => prev.map((r, i) => (i === ri ? { ...r, [col]: val } : r)));
-
-  const addRow = () =>
-    setRows((prev) => [...prev, Object.fromEntries(columns.map((c) => [c, ""]))]);
-
-  const removeRow = (ri: number) =>
-    setRows((prev) => prev.filter((_, i) => i !== ri));
+    commit(rows.map((r, i) => (i === ri ? { ...r, [col]: val } : r)));
+  const addRow = () => commit([...rows, blankRow()]);
+  const removeRow = (ri: number) => commit(rows.filter((_, i) => i !== ri));
+  const empty = !rows.some((r) => Object.values(r).some((v) => v.trim()));
 
   return (
     <div className="overflow-x-auto rounded-lg border border-neutral-800">
@@ -314,6 +320,9 @@ export function EditableTable({ columns, readOnly }: { columns: string[]; readOn
           ))}
         </tbody>
       </table>
+      {readOnly && empty && (
+        <p className={`px-3 py-2 text-[12px] text-neutral-600 ${font}`}>Nothing entered by the author.</p>
+      )}
       {!readOnly && (
         <button
           onClick={addRow}
