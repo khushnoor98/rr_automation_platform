@@ -386,7 +386,7 @@ export default function App() {
             {(isDeveloperLanding || isRRDashboard) ? (
               <RRDashboardPage newRR={newRRMode} rrType={rrType} onRRTypeChange={handleRRTypeChange} defaultSelectedId={openRRId} savedTeams={savedTeams} onNewRR={() => { setNewRRMode(true); setOpenRRId(undefined); setActiveSection("tasks"); setActivePage(""); }} onExitNewRR={(id) => { setNewRRMode(false); if (id) setOpenRRId(id); }} onDeleteRR={() => setOpenRRId(undefined)} onSelectRR={setOpenRRId} />
             ) : isRRTeamDashboard ? (
-              <RRDashboardPage readOnly rrType={rrType} onRRTypeChange={handleRRTypeChange} defaultSelectedId={openRRId} savedTeams={savedTeams} />
+              <RRDashboardPage readOnly rrType={rrType} onRRTypeChange={handleRRTypeChange} defaultSelectedId={openRRId} savedTeams={savedTeams} onSelectRR={setOpenRRId} />
             ) : isDashboardDefault ? (
               <RRDevTeamPage role={role} onRRClick={handleOpenRR} onNewRR={() => { setNewRRMode(true); setOpenRRId(undefined); setActiveSection("tasks"); setActivePage(""); }} />
             ) : isMyTeams ? (

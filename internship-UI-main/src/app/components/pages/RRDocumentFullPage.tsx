@@ -79,7 +79,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
           )}
         </div>
 
-        {!rrId && !isReviewer && <NoRRBanner />}
+        {!rrId && <NoRRBanner />}
 
         <div className="mt-4 mb-4">
           <CompletionBar pct={completionPct(formData, attached, derived)} />

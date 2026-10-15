@@ -122,7 +122,7 @@ export function SaveButton({ onSave, status }: { onSave?: () => void; status?: S
 export function NoRRBanner() {
   return (
     <div className={`mb-4 rounded-lg border border-amber-900 bg-amber-950/40 px-4 py-3 text-[13px] text-amber-300 ${font}`}>
-      No RR is selected, so nothing you enter here can be saved. Open the <span className="font-semibold">RR Dashboard</span>, pick the RR
+      No RR is selected, so there is nothing to show or save here. Open the <span className="font-semibold">RR Dashboard</span>, pick the RR
       from the dropdown, then come back to this page.
     </div>
   );

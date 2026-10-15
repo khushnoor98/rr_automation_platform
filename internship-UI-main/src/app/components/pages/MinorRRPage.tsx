@@ -220,7 +220,7 @@ function MinorRRForm({ bind, flag, attached, rrId, rr, ctx, reviewer, regularise
           {!ro && <SaveButton onSave={onSave} status={saveStatus} />}
         </div>
 
-        {!rrId && !ro && <NoRRBanner />}
+        {!rrId && <NoRRBanner />}
 
         <div className="mt-4 mb-4">
           <CompletionBar pct={completionOf(bind.formData, attached, REQUIRED)} />
