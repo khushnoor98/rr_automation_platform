@@ -196,6 +196,28 @@ function PageContent({
   }
 }
 
+// ── Navigation persistence (survives a page refresh) ─────────────────────────
+
+interface SavedNav { role: string; activeSection: string; activePage: PageKey | ""; openRRId?: string }
+const navKey = (userId: string) => `rr_nav:${userId}`;
+
+function loadNav(userId: string): SavedNav | null {
+  try {
+    const raw = localStorage.getItem(navKey(userId));
+    return raw ? (JSON.parse(raw) as SavedNav) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveNav(userId: string, nav: SavedNav) {
+  try {
+    localStorage.setItem(navKey(userId), JSON.stringify(nav));
+  } catch {
+    // storage unavailable (private window etc.) — persistence is best-effort
+  }
+}
+
 // ── App shell ─────────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -203,16 +225,33 @@ export default function App() {
   const [role, setRole] = useState<UserRole>(null);
   const queryClient = useQueryClient();
 
-  // Seed role from JWT on first load; role-picker in sidebar can still override locally
-  useEffect(() => {
-    if (authUser) setRole(authUser.role as UserRole);
-  }, [authUser?.role]);
   const [activeSection, setActiveSection] = useState("dashboard");
   const [activePage, setActivePage] = useState<PageKey | "">("");
   const [rrType, setRRType] = useState<RRType>(() => (localStorage.getItem("rrType") as RRType) ?? "normal");
   const handleRRTypeChange = (t: RRType) => { setRRType(t); localStorage.setItem("rrType", t); };
   const [openRRId, setOpenRRId] = useState<string | undefined>(undefined);
   const [newRRMode, setNewRRMode] = useState(false);
+
+  // Seed role from JWT on first load; role-picker in sidebar can still override locally.
+  // Also restores where this user was before a reload (page, section, open RR, role override),
+  // so a refresh doesn't dump them back on the landing page. Persisting only starts once the
+  // restore has run, otherwise the initial defaults would overwrite what was saved.
+  const [navRestored, setNavRestored] = useState(false);
+  useEffect(() => {
+    if (!authUser) return;
+    const saved = loadNav(authUser.userId);
+    setRole((saved?.role as UserRole) ?? (authUser.role as UserRole));
+    if (saved) {
+      setActiveSection(saved.activeSection);
+      setActivePage(saved.activePage);
+      setOpenRRId(saved.openRRId);
+    }
+    setNavRestored(true);
+  }, [authUser?.userId]);
+  useEffect(() => {
+    if (!authUser || !navRestored || !role) return;
+    saveNav(authUser.userId, { role, activeSection, activePage, openRRId });
+  }, [authUser?.userId, navRestored, role, activeSection, activePage, openRRId]);
   const { data: currentRR } = useRR(openRRId ?? "");
   // Default true (editable) when no backend data — keeps sample RRs accessible
   const rrTeamApproved = currentRR

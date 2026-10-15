@@ -16,6 +16,15 @@ Audited 2026-10-15 against code, test runs, and the live Databricks workspace.
 - [x] Lakebase project `rr-portal-lakebase` exists
 - [x] Model Serving endpoint (llama-3.3-70b) in use by the agent
 
+## 1b. Done 2026-10-15 (deploy day)
+
+- [x] Lakebase env/secrets added; stale URLs fixed; rebuilt and committed (e597742)
+- [x] Stale workspace package.json files removed; rr-portal and rr-agent deployed, both ACTIVE
+- [x] Login works on the live portal; live RR data loads from Lakebase
+- [x] Portal service principal granted CAN_USE on rr-agent (was missing after redeploy)
+- [x] Generate Summary works end-to-end on the live app (201, ~8s)
+- [ ] Still to smoke-test: Draft with AI, summary approve -> rr_index_content row, approvals/chat
+
 ## 2. Blocking the ship (do first)
 
 - [ ] Diagnose rr-portal "Error installing packages" (last 3 deploys FAILED; last success 2026-09-23). Read `/logz`

@@ -27,6 +27,11 @@ app.use("*", logger());
 
 app.get("/health", (c) => c.json({ ok: true, time: new Date().toISOString() }));
 
+app.onError((err, c) => {
+  console.error(`${c.req.method} ${c.req.path} failed:`, err);
+  return c.json({ error: "Internal Server Error" }, 500);  // detail stays in the logs
+});
+
 app.route("/auth",  authRoutes);
 app.route("/rrs",   rrRoutes);
 app.route("/rrs",   chatRoutes);
