@@ -169,3 +169,22 @@ Purpose: demo and develop the dashboard until real volume exists. **Assumption: 
 | 3 | What does "overdue" mean? | **Both, with different names.** "Overdue" = past ETA and not yet live (headline). "Waiting beyond target" = a stage in review longer than `dim_stage.target_hours`; off until the in-charge gives real targets, demo placeholders (for example 48 h) labelled "demo target". ETA slippage is a separate KPI. In-charge confirms ETA means the go-live date | 2026-10-16 (user) |
 | 4 | What is "approval success"? Final rejected state? | **First-time approval rate** (per stage: reviews approved with no send-back first; per RR: clean-pass rate), with average rounds to approval and "currently sent back". The missing final rejected/withdrawn state is logged as an open **process** question for the in-charge, with a stale-RR flag (no activity for 30 days, assumption) as the interim workaround | 2026-10-16 (user) |
 | 5 | Change success / deployment failure | **Both, honestly named.** Ship "Defect escape (proxy)" now (share of completed RRs later linked by a Bug Fix RR via `parent_rr_id`, plus time to first bug fix), labelled as a proxy that undercounts. Log a deployment outcome field (succeeded / rolled back / failed, set by TOPs at "mark as deployed") as an open process question. Demo data: about 15% of completed RRs get a Bug Fix 3-40 days later (assumption) | 2026-10-16 (user) |
+| 6 | Who sees what | **Tiered.** Admin and RR manager: everything, including team comparisons and per-person figures. RR Team, Privacy, TOPs: overall KPIs plus their own team's detail, no other teams' comparisons and no per-person figures. Developer and PDM: only their own RRs. Hide a team's breakdown when it has fewer than 3 active reviewers (assumption) | 2026-10-16 (user) |
+| 7 | Where the dashboard lives | **Both, in phases.** (1) AI/BI dashboard on Gold for the admin; (2) in-portal analytics for manager and admin, server endpoints querying Gold with the app service principal and a role filter, cached; (3) the gate-team and developer views on the same endpoints. Live operational counts keep using `/rrs/stats`. Role filtering lives in one place on the server with per-role tests, because Unity Catalog cannot separate the portal roles on Free Edition | 2026-10-16 (user) |
+
+## 9. Build order from these decisions
+
+1. **Mock data generator** into `rr_analytics.bronze_seed` (decision 1), merged in Silver with `is_seed`; reproducible; includes the rates in section 6 and the Bug Fix lag (decision 5).
+2. **Gold additions:** `dim_stage.target_hours` (nullable, demo placeholders), `fact_rr` ETA and overdue flags (decision 3), stage-level first-time-approval and rounds-to-approval (decision 4), segment timestamps for approval / deployment wait / post-deployment time (decision 2), defect-escape proxy (decision 5), stale-RR flag (decision 4).
+3. **AI/BI dashboard on Gold** for the admin (decision 7, phase 1): Overview, Teams and queues, Quality, After deployment, RR detail.
+4. **In-portal analytics** for manager and admin (phase 2), then gate teams and developers (phase 3), with the role-scoping tests (decisions 6 and 7).
+5. **Super Admin page** rewired off its fake numbers (live counts from `/rrs/stats`).
+
+## 10. Questions that still need the in-charge (trimmed)
+
+1. Does "approval time" in your vocabulary mean submission to final TOPs approval? (label only)
+2. Does ETA mean the go-live date? (label only; changes where "overdue" stops)
+3. Real values: typical stage durations, send-back rates and any stage targets (to replace the demo assumptions and fill `target_hours`).
+4. Should the process get a final rejected or withdrawn state? (process decision)
+5. Should TOPs record a deployment outcome (succeeded / rolled back / failed)? (process decision)
+6. A real anonymised sample of RRs, when available, to replace or sit beside the demo data.
