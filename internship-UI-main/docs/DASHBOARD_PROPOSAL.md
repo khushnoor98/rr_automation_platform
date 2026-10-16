@@ -165,3 +165,4 @@ Purpose: demo and develop the dashboard until real volume exists. **Assumption: 
 | # | Question | Decision | Date |
 |---|---|---|---|
 | 1 | Synthetic data or a real anonymised sample? | **Both, in order.** Build and demo on synthetic data now (separate schema, `is_seed` flag, visible "Demo data" label whenever it is included). Swap in or add real data later; the in-charge is asked for real rates (stage durations, send-back rates) to replace the assumed ones | 2026-10-16 (user) |
+| 2 | Where does approval time end? | **Measure the segments separately:** approval time (submission to final TOPs approval, the headline KPI), deployment wait (final approval to went live), post-deployment time (went live to close), and end-to-end as the sum in one stacked bar. The in-charge confirms the label only | 2026-10-16 (user) |
