@@ -55,7 +55,8 @@ Order: deploy, then pipeline spike, then bronze/silver/gold, then dashboard on G
 
 - [ ] Ask in-charge: synthetic data OK? real/anonymized RRs? volume, turnaround, rework rate? which metrics (cycle time, risk distribution, rework rate, approver workload, change success)? definition of "risk"?
 - [ ] Seed script: ~150-300 RRs over 6-12 months with stage histories, revise loops, uneven workloads (replaces skipped `ensureRRsSeeded`)
-- [ ] `GET /rrs/stats` (status counts, cycle time, approver workload) and wire `RRManagementPage` (hard-coded 124/18/31/67/8), `SuperAdminPage` (every RR defaulted to Pending), `ReleasePipelinePage` (`DATA` array), `RRTeamManagerPage` (`MEMBERS`)
+- [x] `GET /rrs/stats` (status counts, open work per approval stage, avg cycle time, rework rate, recent approvals; scoped like `GET /rrs`) and `RRManagementPage` wired to it (2026-10-16, checked locally against the live DB for 3 roles; not deployed)
+- [ ] Still hard-coded: `SuperAdminPage` (every RR defaulted to Pending), `ReleasePipelinePage` (`DATA` array), `RRTeamManagerPage` (`MEMBERS`)
 - [ ] Chart components: status breakdown, cycle time, rework rate, approver workload
 - [ ] Pipeline spike: Lakebase -> Delta route on Free Edition; bronze/silver/gold; AI/BI dashboard on Gold
 - [ ] Tvishaa's Visual Analytics design (Figma only) — decide how much to build

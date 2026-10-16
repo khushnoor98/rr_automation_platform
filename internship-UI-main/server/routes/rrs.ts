@@ -477,6 +477,67 @@ rrs.get("/", async (c) => {
   return c.json(rows.map(mapAggregatedRow));
 });
 
+// ── GET /rrs/stats — dashboard numbers ───────────────────────────────────────
+//
+// Same scoping as GET /rrs (developer/pdm: own + member RRs; reviewers: submitted only; admin:
+// all), applied once in the `visible` CTE so every figure below agrees with the list the user
+// can actually open. Registered before /:id so "stats" is not read as an id.
+rrs.get("/stats", async (c) => {
+  const user = c.get("user");
+
+  let scope = "WHERE r.display_id IS NOT NULL";
+  let params: unknown[] = [];
+  if (user.role === "admin") {
+    scope = "";
+  } else if (user.role === "developer" || user.role === "pdm") {
+    scope = `WHERE r.created_by = ? OR EXISTS (SELECT 1 FROM rr_members m WHERE m.rr_id = r.id AND m.user_id = ?)`;
+    params = [user.userId, user.userId];
+  }
+  const visible = `WITH visible AS (SELECT r.id, r.display_id, r.status FROM rrs r ${scope})`;
+
+  const [byState, byStage, cycle, rework, recent] = await Promise.all([
+    query<{ status: string; n: number }>(`${visible} SELECT status, count(*)::int AS n FROM visible GROUP BY status`, params),
+    // Open work per approval stage: the stage is waiting on that team right now.
+    query<{ stage_id: string; n: number }>(
+      `${visible} SELECT s.stage_id, count(*)::int AS n
+       FROM rr_approval_stages s JOIN visible v ON v.id = s.rr_id
+       WHERE s.status = 'reviewing' GROUP BY s.stage_id`, params),
+    // Days from first stage event to the last approval, for completed RRs only.
+    query<{ avg_days: string | null; n: number }>(
+      `${visible} SELECT avg(extract(epoch FROM (t.last_at - t.first_at)) / 86400)::numeric(10,1) AS avg_days, count(*)::int AS n
+       FROM visible v JOIN (
+         SELECT rr_id, min(created_at) AS first_at, max(created_at) AS last_at FROM rr_stage_transitions GROUP BY rr_id
+       ) t ON t.rr_id = v.id
+       WHERE v.status = 'completed'`, params),
+    // Rework = a submitted RR that any stage sent back for revision at least once.
+    query<{ submitted: number; reworked: number }>(
+      `${visible} SELECT count(*)::int AS submitted,
+              count(*) FILTER (WHERE EXISTS (
+                SELECT 1 FROM rr_stage_transitions t WHERE t.rr_id = v.id AND t.to_status = 'revise'))::int AS reworked
+       FROM visible v WHERE v.display_id IS NOT NULL`, params),
+    query<{ display_id: string | null; stage_id: string; to_status: string; detail: string | null; actor: string | null; created_at: string }>(
+      `${visible} SELECT v.display_id, t.stage_id, t.to_status, t.detail,
+              (SELECT u.name FROM users u WHERE u.id = t.actor_id) AS actor, t.created_at
+       FROM rr_stage_transitions t JOIN visible v ON v.id = t.rr_id
+       WHERE t.from_status IS NOT NULL
+       ORDER BY t.created_at DESC LIMIT 8`, params),
+  ]);
+
+  const counts: Record<string, number> = { draft: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 };
+  for (const r of byState) counts[r.status] = (counts[r.status] ?? 0) + r.n;
+  const submitted = rework[0]?.submitted ?? 0;
+
+  return c.json({
+    total: Object.values(counts).reduce((a, b) => a + b, 0),
+    by_state: counts,
+    open_by_stage: Object.fromEntries(byStage.map(r => [r.stage_id, r.n])),
+    avg_cycle_days: cycle[0]?.avg_days == null ? null : Number(cycle[0].avg_days),
+    completed_count: cycle[0]?.n ?? 0,
+    rework_rate: submitted ? Math.round(((rework[0]?.reworked ?? 0) / submitted) * 100) : null,
+    recent_activity: recent,
+  });
+});
+
 // ── GET /rrs/:id — single RR ─────────────────────────────────────────────────
 
 rrs.get("/:id", async (c) => {

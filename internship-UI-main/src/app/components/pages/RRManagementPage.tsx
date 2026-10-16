@@ -1,6 +1,7 @@
 import { CheckmarkFilled, InProgress, Pending, Warning, ArrowRight, Activity } from "@carbon/icons-react";
 import type { PageKey } from "../sidebar/types";
 import { font, fontSemi } from "../../styles/tokens";
+import { useRRStats, type RRActivity } from "../../../hooks/useRRStats";
 
 // ─── Stat card ────────────────────────────────────────────────────────────────
 function StatCard({
@@ -84,34 +85,44 @@ function QuickCard({
   );
 }
 
-// ─── Workload bar ─────────────────────────────────────────────────────────────
-function WorkloadRow({
-  name,
-  assigned,
-  capacity,
-}: {
-  name: string;
-  assigned: number;
-  capacity: number;
-}) {
-  const pct = Math.min(100, Math.round((assigned / capacity) * 100));
-  const color = pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-yellow-500" : "bg-blue-500";
+// ─── Open-work bar ────────────────────────────────────────────────────────────
+function OpenRow({ name, open, max }: { name: string; open: number; max: number }) {
+  const pct = max ? Math.round((open / max) * 100) : 0;
   return (
     <div className="flex items-center gap-3 py-2">
       <span className={`text-[12px] text-neutral-400 w-32 shrink-0 ${font}`}>{name}</span>
       <div className="flex-1 h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-        <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${pct}%` }} />
       </div>
-      <span className={`text-[11px] text-neutral-500 w-16 text-right shrink-0 ${font}`}>
-        {assigned}/{capacity}
-      </span>
+      <span className={`text-[11px] text-neutral-500 w-16 text-right shrink-0 ${font}`}>{open} open</span>
     </div>
   );
+}
+
+const STAGE_NAMES: Record<string, string> = { "rr-team": "RR Team", privacy: "Privacy", tops: "TOPs" };
+const STATUS_DOT: Record<string, string> = {
+  approved: "bg-green-500", revise: "bg-red-500", reviewing: "bg-blue-500", pending: "bg-yellow-500",
+};
+
+function ago(iso: string): string {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 60) return `${m}m ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
+  return `${Math.round(m / 1440)}d ago`;
+}
+
+function describe(a: RRActivity): { title: string; sub: string } {
+  const stage = STAGE_NAMES[a.stage_id] ?? a.stage_id;
+  const verb = a.to_status === "approved" ? "approved" : a.to_status === "revise" ? "sent back for revision" : `moved to ${a.to_status}`;
+  return { title: `${a.display_id ?? "Draft RR"} ${verb} · ${stage}`, sub: [a.actor, a.detail].filter(Boolean).join(" · ") || "—" };
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export function RRManagementPage({ onNavigate }: { onNavigate?: (p: PageKey) => void }) {
   const nav = onNavigate ?? (() => {});
+  const { data: st, isError } = useRRStats();
+  const open = st?.open_by_stage ?? {};
+  const maxOpen = Math.max(1, ...Object.values(open));
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#000000]">
@@ -129,49 +140,29 @@ export function RRManagementPage({ onNavigate }: { onNavigate?: (p: PageKey) => 
 
         {/* Stat cards */}
         <div className="grid grid-cols-5 gap-3 mb-6">
-          <StatCard label="Total RRs" value={124} icon={<Activity size={14} className="text-blue-400" />} color="bg-blue-900/30" />
-          <StatCard label="Pending" value={18} icon={<Pending size={14} className="text-yellow-400" />} color="bg-yellow-900/30" />
-          <StatCard label="In Progress" value={31} icon={<InProgress size={14} className="text-orange-400" />} color="bg-orange-900/30" />
-          <StatCard label="Completed" value={67} icon={<CheckmarkFilled size={14} className="text-green-400" />} color="bg-green-900/30" />
-          <StatCard label="Rejected" value={8} icon={<Warning size={14} className="text-red-400" />} color="bg-red-900/30" />
+          <StatCard label="Total RRs" value={st?.total ?? "—"} icon={<Activity size={14} className="text-blue-400" />} color="bg-blue-900/30" />
+          <StatCard label="Pending" value={st?.by_state.pending ?? "—"} icon={<Pending size={14} className="text-yellow-400" />} color="bg-yellow-900/30" />
+          <StatCard label="In Progress" value={st?.by_state.in_progress ?? "—"} icon={<InProgress size={14} className="text-orange-400" />} color="bg-orange-900/30" />
+          <StatCard label="Completed" value={st?.by_state.completed ?? "—"} icon={<CheckmarkFilled size={14} className="text-green-400" />} color="bg-green-900/30" />
+          <StatCard label="Rejected" value={st?.by_state.rejected ?? "—"} icon={<Warning size={14} className="text-red-400" />} color="bg-red-900/30" />
         </div>
 
-        {/* Middle row: workload + recommended assignment */}
+        {isError && <p className={`text-sm text-red-400 mb-4 ${font}`}>Could not load statistics.</p>}
+
+        {/* Middle row: open work per team + flow metrics */}
         <div className="grid grid-cols-2 gap-4 mb-6">
-          {/* Team workload */}
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
-            <p className={`text-sm font-semibold text-neutral-50 mb-3 ${fontSemi}`}>
-              Team Workload Distribution
-            </p>
-            <WorkloadRow name="RR Team Manager" assigned={9} capacity={10} />
-            <WorkloadRow name="RR Team" assigned={14} capacity={20} />
-            <WorkloadRow name="Dev Team" assigned={22} capacity={25} />
+            <p className={`text-sm font-semibold text-neutral-50 mb-3 ${fontSemi}`}>Open Work by Approval Team</p>
+            {Object.entries(STAGE_NAMES).map(([id, name]) => (
+              <OpenRow key={id} name={name} open={open[id] ?? 0} max={maxOpen} />
+            ))}
           </div>
 
-          {/* Recommended assignment */}
           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4">
-            <p className={`text-sm font-semibold text-neutral-50 mb-3 ${fontSemi}`}>
-              Recommended Team Assignment
-            </p>
-            <div className="flex flex-col gap-2">
-              {[
-                { rr: "RR-2024-112", type: "Minor RR", team: "RR Team", reason: "Low complexity, available bandwidth" },
-                { rr: "RR-2024-113", type: "Standard RR", team: "Dev Team", reason: "Data pipeline changes required" },
-                { rr: "RR-2024-114", type: "Standard RR", team: "RR Team Manager", reason: "Cross-team approval needed" },
-              ].map((r) => (
-                <div key={r.rr} className="flex items-start justify-between gap-3 bg-neutral-800/50 rounded-lg px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[12px] font-medium text-neutral-50 ${font}`}>{r.rr}</span>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded bg-neutral-700 text-neutral-400 ${font}`}>{r.type}</span>
-                    </div>
-                    <p className={`text-[11px] text-neutral-600 mt-0.5 ${font}`}>{r.reason}</p>
-                  </div>
-                  <span className={`text-[11px] text-blue-400 bg-blue-900/20 px-2 py-0.5 rounded shrink-0 ${font}`}>
-                    → {r.team}
-                  </span>
-                </div>
-              ))}
+            <p className={`text-sm font-semibold text-neutral-50 mb-3 ${fontSemi}`}>Flow</p>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard label={`Avg cycle time (${st?.completed_count ?? 0} completed)`} value={st?.avg_cycle_days == null ? "—" : `${st.avg_cycle_days} d`} icon={<InProgress size={14} className="text-blue-400" />} color="bg-blue-900/30" />
+              <StatCard label="Rework rate" value={st?.rework_rate == null ? "—" : `${st.rework_rate}%`} icon={<Warning size={14} className="text-yellow-400" />} color="bg-yellow-900/30" />
             </div>
           </div>
         </div>
@@ -183,12 +174,14 @@ export function RRManagementPage({ onNavigate }: { onNavigate?: (p: PageKey) => 
             <p className={`text-sm font-semibold text-neutral-50 mb-1 ${fontSemi}`}>
               Recent Activity
             </p>
-            <p className={`text-[11px] text-neutral-600 mb-3 ${font}`}>Latest task updates</p>
-            <ActivityItem title="RR-2024-109 approved by Infosec" sub="Source approval · Ranger policy added" time="2m ago" dot="bg-green-500" />
-            <ActivityItem title="RR-2024-111 moved to In Progress" sub="Dev Team · D. Sharma assigned" time="18m ago" dot="bg-blue-500" />
-            <ActivityItem title="RR-2024-107 deployment failed" sub="Rollback initiated · reprocessing triggered" time="1h ago" dot="bg-red-500" />
-            <ActivityItem title="Minor RR-2024-108 submitted" sub="RR Team · awaiting business approval" time="2h ago" dot="bg-yellow-500" />
-            <ActivityItem title="RR-2024-105 completed" sub="All sections signed off · archived" time="5h ago" dot="bg-neutral-500" />
+            <p className={`text-[11px] text-neutral-600 mb-3 ${font}`}>Latest approval decisions</p>
+            {(st?.recent_activity ?? []).length === 0 && (
+              <p className={`text-[12px] text-neutral-600 ${font}`}>No approval activity yet.</p>
+            )}
+            {(st?.recent_activity ?? []).map((a, i) => {
+              const d = describe(a);
+              return <ActivityItem key={i} title={d.title} sub={d.sub} time={ago(a.created_at)} dot={STATUS_DOT[a.to_status] ?? "bg-neutral-500"} />;
+            })}
           </div>
 
           {/* Quick nav cards */}
@@ -199,21 +192,21 @@ export function RRManagementPage({ onNavigate }: { onNavigate?: (p: PageKey) => 
             <QuickCard
               title="RR Team Manager"
               desc="Oversee all RR requests, assign teams, track approvals and escalations"
-              count={9}
+              count={(st?.by_state.pending ?? 0) + (st?.by_state.in_progress ?? 0)}
               onNavigate={nav}
               page="rr-team-manager"
             />
             <QuickCard
               title="RR Team"
               desc="Manage documentation, field completion, and cross-team coordination"
-              count={14}
+              count={open['rr-team'] ?? 0}
               onNavigate={nav}
               page="rr-team"
             />
             <QuickCard
               title="Dev Team"
               desc="Track pipeline changes, deployment steps, and execution status"
-              count={22}
+              count={open['tops'] ?? 0}
               onNavigate={nav}
               page="rr-dev-team"
             />
