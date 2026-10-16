@@ -133,22 +133,23 @@ Yes to all three, as four pages and one drill-through:
 
 **Who sees what (assumption, to confirm):** admin and RR manager see everything. RR Team, Privacy and TOPs see only their own queue and turnaround. Developers and PDMs see only their own RRs. **Unity Catalog cannot enforce this per role on Free Edition** (the portal roles are not Databricks identities), so the role-scoped views live inside the portal, enforced by the server (as `/rrs/stats` already is). A Databricks AI/BI dashboard on Gold is an admin tool.
 
-## 6. Mock data plan
+## 6. Mock data (built 2026-10-16, `analytics/seed.py`)
 
-Purpose: demo and develop the dashboard until real volume exists. **Assumption: synthetic data is acceptable** (the in-charge has not answered). Real data replaces it.
+Purpose: demo and develop the dashboard until real volume exists. Decision 1: synthetic now, real later, always labelled "Demo data". **Every rate and duration below is an assumption** to be replaced by real values from the in-charge.
 
-- **Where:** a separate schema `rr_analytics.bronze_seed`, shaped like Bronze, merged in Silver with an `is_seed` flag. The live portal and database are untouched; removing it means dropping that schema. The portal is not exercised by it (not its purpose).
-- **Volume and period:** about 250 RRs over the last 12 months, weekday activity, a few busy weeks near month-end.
-- **People:** 12 developers, 4 PDMs, 4 RR Team, 3 Privacy, 3 TOPs, 2 managers, 1 data engineer, so team and person charts have something to show. One RR Team reviewer takes about 35% of reviews (uneven load).
-- **Mix (assumption):** 60% Normal, 25% Minor, 15% Bug Fix, across several verticals, platforms and area paths. Normal RRs go through three stages; Minor and Bug Fix follow the stage rules in the code (checked when the seed is built).
-- **Timing (assumption, log-normal around these medians):** RR Team 1.5 days, Privacy 1 day, TOPs 2 days; no activity at weekends.
-- **Send-backs (assumption):** about 12% at RR Team, 6% at Privacy, 4% at TOPs; a sent-back RR returns and is approved on a later round.
-- **A story in the data:** one month in which Privacy has a backlog (long waits), so the trend charts show a real pattern.
-- **States:** about 70% completed, 20% in progress, 5% sent back and waiting, 5% stuck for more than 14 days.
-- **Deployment:** about 80% of completed RRs get the five follow-up steps with realistic durations; no failures are invented, since the process has no failure outcome.
-- **ETA:** set 7 to 30 days after submission; about 25% slip once with a reason, which makes "overdue" and "slippage" real.
-- **Reproducible:** one fixed random seed, so the same data comes out every time, and the generator script lives in `analytics/`.
-- **Sanity checks:** seed totals reconcile with Gold (counts by state, queue sizes), and no seed row can reach the live portal.
+- **Where:** schema `rr_analytics.bronze_seed`, tables shaped like Bronze (`lb_<table>_history`), merged in Silver with an `is_seed` flag. Nothing in the live portal or database reads it (checked: no application code references `rr_analytics`). Remove everything with `DROP SCHEMA rr_analytics.bronze_seed CASCADE`.
+- **Volume:** 228 submitted RRs over the last 12 months (volume grows over the year, weekdays only, busier near month end) plus 80 drafts that were never submitted. 29 demo users: 12 developers, 4 PDMs, 4 RR Team, 3 Privacy, 3 TOPs, 2 managers, 1 data engineer; one RR Team reviewer takes about 35% of reviews.
+- **Mix:** 62% Normal, 28% Minor, 10% Bug Fix. Each Bug Fix is linked (`parent_rr_id`) to a distinct completed earlier RR, 3 to 40 days after it completed, so about 11% of completed RRs have a later bug fix (defect escape).
+- **Process:** follows the code, not the diagrams: **every RR type goes through the same three stages** (RR Team, Privacy, TOPs); the first is `reviewing` at submission; the next becomes `reviewing` automatically when the previous is approved (a system event); a sent-back stage is returned to `reviewing` by its reviewer, then approved. The Minor-RR single-stage and "regularised by TOPs" orders described in the process docs are not implemented in the code and are not simulated.
+- **Durations (business days, log-normal, spread 0.8):** medians RR Team 1.5, Privacy 1.0, TOPs 2.0; Normal x1.2, Minor x0.85, Bug Fix x0.7. A send-back is fixed in a median 1.5 days.
+- **Send-backs:** per stage 12% / 6% / 4% (x1.2 Normal, x0.8 Minor, x0.7 Bug Fix); a sent-back review is sent back again with 25% probability. Result: about 25% of RRs have at least one send-back.
+- **A story in the data:** Privacy has a backlog in June 2026 (reviews take 3x as long): about 112 hours in review against about 30 in a normal month, with July still elevated.
+- **Outcome now:** 201 completed (88%), 20 in progress (9%), 7 sent back and never returned (3%). Three percent of RRs have one stage that nobody ever decides, and three percent are sent back and abandoned: these are the stale RRs behind decision 4's stale flag.
+- **Deployment:** 189 of the 201 completed RRs (94%) have a live record and the five follow-up steps (medians 1.0 / 2.0 / 2.0 / 1.0 / 0.5 business days); recent ones are still in a step. No failures are invented. About 5% of live RRs are retired.
+- **ETA:** 7 to 30 days after submission; about 25% slip once with a reason.
+- **Effort:** estimates for all RRs, actuals for about 60% of completed ones.
+- **Reproducible:** fixed random seed (20261016) and a fixed "now" (2026-10-16 12:00). Rebuild with `python analytics/seed.py`, then `python analytics/build_silver.py` and `python analytics/dbsql.py --file analytics/silver.sql` and `gold.sql`.
+- **Verified:** with demo rows excluded, Gold is unchanged (8 real RRs, all in progress). Demo totals in Gold equal the generator's (201 / 20 / 7, 56 RRs with a send-back, 308 created = 228 submitted + 80 drafts). First-time approval: RR Team 89%, Privacy 91%, TOPs 96%. Average cycle: Normal 12.6 days, Minor 6.7, Bug Fix 6.4.
 
 ## 7. Decisions needed from the in-charge
 

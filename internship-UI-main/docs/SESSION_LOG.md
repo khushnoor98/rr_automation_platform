@@ -176,3 +176,10 @@ After that: typed storage + Unity Catalog policy, then the browser walk-through,
 
 **Still open**
 - Super Admin page rewiring to real stats; manager and gate-team scoped views; the remaining Gold facts; the AI/BI dashboard on Gold; server tsconfig errors; security items (C-5, H-1, M-2) and CI items in `PROJECT_CHECKLIST.md`.
+
+## 2026-10-16 (night) — dashboard decisions made, mock data generated
+
+- **All seven dashboard decisions made** and logged in `docs/DASHBOARD_PROPOSAL.md` section 8 (synthetic first; approval time in segments; overdue = past ETA, stage targets off until supplied; first-time approval rate, final reject state is an open process question; defect-escape proxy, deployment outcome field is an open process question; tiered visibility; AI/BI dashboard first then in-portal analytics). Build order in section 9; trimmed questions for the in-charge in section 10.
+- **Mock data built and verified** (`analytics/seed.py`, schema `rr_analytics.bronze_seed`): 228 submitted RRs + 80 drafts over 12 months, 29 demo users, full stage and deployment history, a Privacy backlog in June, defect-escape bug fixes. Silver now merges it with an `is_seed` flag (13 views, `analytics/build_silver.py`), Gold carries `is_seed`. Real data is unchanged when demo rows are excluded. No application code reads `rr_analytics`. Remove with `DROP SCHEMA rr_analytics.bronze_seed CASCADE`.
+- **Corrections found while building:** the code gives every RR type the same three stages (the Minor and regularised variants in the docs are not implemented); the proposal's assumed state mix was inconsistent with its own durations and was updated to what the model produces.
+- **Next:** Gold additions (ETA/overdue, first-time approval, segment timestamps, defect escape, stale flag, deployment facts), then the AI/BI dashboard on Gold. The portal app is still stopped by the workspace.
