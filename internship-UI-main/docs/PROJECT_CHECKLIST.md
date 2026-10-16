@@ -59,7 +59,9 @@ Order: deploy, then pipeline spike, then bronze/silver/gold, then dashboard on G
 - [ ] Still hard-coded: `SuperAdminPage` (every RR defaulted to Pending), `ReleasePipelinePage` (`DATA` array), `RRTeamManagerPage` (`MEMBERS`)
 - [ ] Chart components: status breakdown, cycle time, rework rate, approver workload
 - [x] Medallion design written from a read-only analysis of the live DB: `docs/MEDALLION_DESIGN.md` (Gold tables chosen by the insight they carry, not today's row counts)
-- [ ] Pipeline spike: Lakehouse Sync (Beta) on `rrs` + `rr_stage_transitions` into a new UC schema; then silver/gold; AI/BI dashboard on Gold
+- [x] Bronze: Lakebase CDF -> `rr_analytics.bronze` (65 tables) on our own S3 bucket, verified with a live insert/update/delete (docs/ANALYTICS_STORAGE_SETUP.md)
+- [x] Silver (10 views) and first Gold slice (dim_user, dim_stage, fact_rr, fact_stage_event, fact_stage_status, fact_draft_funnel), matching `/rrs/stats` (analytics/*.sql)
+- [ ] Remaining Gold facts, mock RR seed, then the AI/BI dashboard on Gold
 - [ ] Extend the typed projection to the other document tables (complexity, deployment) and write the mock RR seed (with an `is_seed` flag)
 - [ ] Admin Overview (`SuperAdminPage`): replace its wrong numbers (27 total/active incl. 19 drafts, "Privacy: 27 pending") with `/rrs/stats`; check what "Approve all" touches
 - [ ] Tvishaa's Visual Analytics design (Figma only) — decide how much to build

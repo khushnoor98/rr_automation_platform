@@ -14,9 +14,9 @@ Written 2026-10-16 from a read-only analysis of the live Lakebase database (`rr_
 
 **Selection rule (decided with the user):** tables go to Gold by the insight they will carry once real data exists, **not** by today's row count. The mock RR seed is still to come, so empty tables are judged on purpose.
 
-## 1a. Decision 2026-10-16: Lakebase CDF is ruled out on this workspace
+## 1a. Decision history: Bronze is Lakebase CDF (working since 2026-10-16)
 
-The Start dialog (65 tables, destination `workspace.rr_analytics_bronze`) shows: "The selected catalog uses Databricks-managed Default Storage, which is not supported for Lakebase CDF. Please select a catalog backed by external storage." The workspace has only Databricks' own managed storage location and no storage credentials, and Free Edition cannot create an external one. CDF was never started and the endpoint was not restarted. It also could not exclude `users.password` / attachment blobs (whole-schema only). **Bronze is therefore a scheduled copy** (§2). `REPLICA IDENTITY FULL` was set on all 65 tables for the test; it is no longer needed and can be reverted (`REPLICA IDENTITY DEFAULT`). Schema `workspace.rr_analytics_bronze` was created for it and stays as the Bronze landing schema.
+CDF first refused the workspace because its catalogs use Databricks-managed default storage. Free Edition turned out to allow storage credentials, external locations and catalogs on them, so we attached our own S3 bucket (see `docs/ANALYTICS_STORAGE_SETUP.md`), created catalog `rr_analytics` on it, and started the feed. **Verified:** 65 `lb_*_history` tables; a test RR's insert, 7 updates and delete all appeared within seconds. The scheduled-copy fallback described earlier is **not needed** and was not built. The feed copies every table in the schema, including `users` (password hash) and attachment bytes; nothing is granted to anyone but the owner on `rr_analytics`, and Silver/Gold never read those two.
 
 ## 2. Layers
 
@@ -73,6 +73,13 @@ Cycle time (submit to final approval, per stage, per team), rework rate, approve
 4. **Free Edition limits:** one active pipeline per type, 5 concurrent job tasks, one SQL warehouse (2X-Small), fair-use quota that can pause compute. Plan for one Spark Declarative Pipeline holding Bronze to Gold, refreshed on a schedule. **Assumed.**
 5. **Row-level views per role cannot be enforced by Unity Catalog today** (workspace has one human user; the portal's 7 roles are not Databricks identities). The portal enforces the role scoping in the server. Gold keeps `owner_id`, `assigned_to` and `stage_id` columns so a Unity Catalog row filter can be added once real identities exist.
 6. **Test data:** drafts and test RRs are flagged in Silver; mock seed RRs need an `is_seed` flag so they can be excluded or removed cleanly.
+
+## 5a. Built so far (2026-10-16)
+
+- **Silver** (`analytics/silver.sql`, views): latest non-deleted version of `rrs`, `rr_stage_transitions`, `rr_approval_stages`, `rr_current_state`, `rr_members` (no email), `rr_use_case_link`, `use_cases`, `arbs`, `id_ledger`, `users` (id, name, role only). UUIDs converted from BINARY to text. Counts match the live database.
+- **Gold slice** (`analytics/gold.sql`, views): `dim_user`, `dim_stage`, `fact_rr` (submitted RRs only, with cycle days), `fact_stage_event` (time since previous event, rework flag, system vs human), `fact_stage_status` (who is waiting), `fact_draft_funnel`. Checked against `/rrs/stats`: identical (8 in progress, 4 waiting on RR Team, 4 on Privacy, 0 rework).
+- **Views, not tables, on purpose:** data is tiny, always current, no scheduled job against the Free Edition quota. Materialise later if volume needs it.
+- **Not built yet:** the remaining facts in section 3, the mock seed, the dashboard.
 
 ## 6. Build order
 
