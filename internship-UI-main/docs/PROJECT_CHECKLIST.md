@@ -28,10 +28,15 @@ Audited 2026-10-15 against code, test runs, and the live Databricks workspace; u
 - [x] "Automated" fields derived from real data (source owner / approval, parent RR / use case, business approval) or honest manual entries
 - [x] Privacy gets a live panel: PII scan, approval mail present, retention rule — and the author sees it as a pre-check
 - [x] Minor RR and Bug Fix documents: saved, read-only for reviewers, with flag buttons
+- [x] PII masking on save (`shared/pii.ts`, `server/lib/maskDocument.ts`): sample values masked by column classification + value patterns before they reach the database; author sees what was masked; override only with `Not PII: <reason>`; existing data backfilled
+- [x] Typed projection `rr_sample_rows` / `rr_dictionary_rows` (migration 0011), rebuilt from the masked JSON on every save
+- [x] Reviewers (Privacy, RR Team, TOPs) no longer see an empty RR Document; Save no longer fails on the server-only `masking-report`
 
 ## 2. Verification status
 
-- [x] Frontend `tsc` clean, 48 unit tests; rr-agent 24 tests; server typechecks
+- [x] Frontend `tsc` clean, 67 unit tests; rr-agent 24 tests; server unit tests that need no Postgres pass (23)
+- [x] Live PII masking run (`e2e-live/masking.mjs`): 14/14 on 2026-10-16, test RR deleted
+- [ ] Server `tsc --noEmit` reports config errors only (`.ts` import extensions, `shared/` outside `rootDir`); build is `tsc || true`, so it never fails. Fix the tsconfig
 - [x] Ledger concurrency on the live DB: 20 simultaneous allocations -> 20 unique; rollback does not burn a number
 - [x] In-process end-to-end run against Lakebase through the real routes as each of 7 roles — 61 checks: numbers, registry, RR form, document + files, derived facts, Minor/Bug Fix documents, 3 approvals, deploy, 5 follow-up steps, notifications (cleans up only what it creates)
 - [x] Attachment routes: 17 checks (type/size/magic-byte refusals, replace, reviewer read-only, cascade delete)
@@ -70,6 +75,7 @@ Order: deploy, then pipeline spike, then bronze/silver/gold, then dashboard on G
 
 - [ ] Vector Search index + sync job + search agent; AI Gateway; tracing/eval
 - [ ] Lakeflow jobs, medallion pipeline, Unity Catalog policies, governed functions, Genie
+- [ ] Unity Catalog PII mask (PII plan phase 6) is **deferred**: nothing reads the typed tables through Unity Catalog and values are masked on save. Catalog `rr_lakebase` exists (no schemas). Revisit if the tables are exposed via a Databricks tool
 - [ ] DataKatalogam sync for use case / ARB numbers (`id_ledger.external_ref` is ready for it)
 - [ ] Azure DevOps lookup for User Story / Feature / Task IDs (format-only today)
 

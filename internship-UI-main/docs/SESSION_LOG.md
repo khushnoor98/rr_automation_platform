@@ -143,3 +143,12 @@ After that: typed storage + Unity Catalog policy, then the browser walk-through,
 - The app's compute was STOPPED by the workspace once today ("stopped due to workspace or account status"); if the live URL says "App Not Available", run `databricks apps start rr-portal` then `databricks bundle run rr_portal`.
 - Local servers (backend 3001, Vite 5173) may still be running from this session.
 - Remaining pending items from the earlier list: analytical dashboard, Privacy's turn opening before the document exists, security/CI items, roadmap.
+
+
+## 2026-10-16 (later) — phase 6 deferred, phase 7 checks
+
+- **Phase 6 (Unity Catalog mask) deferred**, plan and checklist updated (commit `e13e20e`). Reason: `rr_sample_rows` / `rr_dictionary_rows` are read by nothing through Unity Catalog (the portal reads the JSON in `rr_document_sections`), values are already masked on save, and the analytical dashboard uses RR statistics, not sample values. The grant script was blocked twice by the classifier and was never run; catalog `rr_lakebase` stays (ACTIVE, no schemas). Resume steps are in `PLAN_PII_MASKING.md` Phase 6.
+- **Table review:** only `sample_value_1..3` on `rr_sample_rows` would ever need a Unity Catalog mask. Names, emails of team members, audit trail, technical structure and dictionary metadata must stay readable. `users.password` is a hash and is not exposed. Legacy `rr_sample_data_rows` / `rr_table_sample_rows` (from `0001_lakebase_schema.sql`) have 0 rows and no readers or writers.
+- **Checks:** frontend `tsc` clean, 67 tests pass; server 23 unit tests pass (3 files need a Postgres on localhost); live masking run 14/14, test RR deleted. Server `tsc --noEmit` shows config errors only (`.ts` import extensions, `shared/` outside `rootDir`).
+- **App was STOPPED again by the workspace**; restarted with `databricks apps start rr-portal`. State RUNNING, deployment SUCCEEDED, URL answers 302 (sign-in redirect).
+- **Left:** browser walk-through on the live URL (needs a sign-in), server tsconfig fix, then the analytical dashboard.
