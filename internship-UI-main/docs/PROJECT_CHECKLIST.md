@@ -58,7 +58,10 @@ Order: deploy, then pipeline spike, then bronze/silver/gold, then dashboard on G
 - [x] `GET /rrs/stats` (status counts, open work per approval stage, avg cycle time, rework rate, recent approvals; scoped like `GET /rrs`) and `RRManagementPage` wired to it (2026-10-16, checked locally against the live DB for 3 roles; not deployed)
 - [ ] Still hard-coded: `SuperAdminPage` (every RR defaulted to Pending), `ReleasePipelinePage` (`DATA` array), `RRTeamManagerPage` (`MEMBERS`)
 - [ ] Chart components: status breakdown, cycle time, rework rate, approver workload
-- [ ] Pipeline spike: Lakebase -> Delta route on Free Edition; bronze/silver/gold; AI/BI dashboard on Gold
+- [x] Medallion design written from a read-only analysis of the live DB: `docs/MEDALLION_DESIGN.md` (Gold tables chosen by the insight they carry, not today's row counts)
+- [ ] Pipeline spike: Lakehouse Sync (Beta) on `rrs` + `rr_stage_transitions` into a new UC schema; then silver/gold; AI/BI dashboard on Gold
+- [ ] Extend the typed projection to the other document tables (complexity, deployment) and write the mock RR seed (with an `is_seed` flag)
+- [ ] Admin Overview (`SuperAdminPage`): replace its wrong numbers (27 total/active incl. 19 drafts, "Privacy: 27 pending") with `/rrs/stats`; check what "Approve all" touches
 - [ ] Tvishaa's Visual Analytics design (Figma only) — decide how much to build
 
 ## 5. Security and hygiene
