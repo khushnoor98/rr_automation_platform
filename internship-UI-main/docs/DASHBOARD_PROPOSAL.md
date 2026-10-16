@@ -159,3 +159,9 @@ Purpose: demo and develop the dashboard until real volume exists. **Assumption: 
 5. Should a deployment failure outcome be added so change success can be measured?
 6. Who sees the dashboard, and are the gate teams limited to their own queue?
 7. Is the Databricks AI/BI dashboard for admins enough, or must the numbers also appear inside the portal for every role?
+
+## 8. Decisions log
+
+| # | Question | Decision | Date |
+|---|---|---|---|
+| 1 | Synthetic data or a real anonymised sample? | **Both, in order.** Build and demo on synthetic data now (separate schema, `is_seed` flag, visible "Demo data" label whenever it is included). Swap in or add real data later; the in-charge is asked for real rates (stage durations, send-back rates) to replace the assumed ones | 2026-10-16 (user) |
