@@ -152,3 +152,27 @@ After that: typed storage + Unity Catalog policy, then the browser walk-through,
 - **Checks:** frontend `tsc` clean, 67 tests pass; server 23 unit tests pass (3 files need a Postgres on localhost); live masking run 14/14, test RR deleted. Server `tsc --noEmit` shows config errors only (`.ts` import extensions, `shared/` outside `rootDir`).
 - **App was STOPPED again by the workspace**; restarted with `databricks apps start rr-portal`. State RUNNING, deployment SUCCEEDED, URL answers 302 (sign-in redirect).
 - **Left:** browser walk-through on the live URL (needs a sign-in), server tsconfig fix, then the analytical dashboard.
+
+## 2026-10-16 (evening) — Bronze/Silver/Gold built, dashboard proposal written (awaiting review)
+
+**Done and verified**
+- **RR Management page** now reads `GET /rrs/stats` (commit `b403bf7`; not deployed). It is not linked from any sidebar. The decision since: put the stats on the Super Admin page instead (its numbers are wrong: 27 total/active incl. 19 drafts, "Privacy: 27 pending"; check what "Approve all" touches before anyone uses it).
+- **Phase 6 (Unity Catalog PII mask) deferred**: nothing reads the typed tables through Unity Catalog, values are masked on save. Revisit only if those tables are exposed through a Databricks tool.
+- **Lakebase CDF works.** First refused (default storage). Free Edition allows storage credentials, external locations and catalogs on them, so we added our own S3 bucket and started the feed. Setup, names, cost and undo steps: `docs/ANALYTICS_STORAGE_SETUP.md`.
+  - AWS: second, standard account (the first, Builder-ID sign-up, fixed the region to Sydney). Bucket `rr-portal-uc-sd-3110` (us-east-2), policy `rr-portal-uc-access`, role `rr-portal-uc-role`. Paid plan (no credits; phone/card matched a closed account). **Check the $5 budget alert and root MFA exist.**
+  - Databricks: credential `rr_portal_uc_cred`, external location `rr_portal_uc_loc`, catalog `rr_analytics`, schema `rr_analytics.bronze` (65 `lb_*_history` tables). Nothing is granted to anyone but the owner. Bronze holds `lb_users_history` (password hash) and `lb_rr_attachment_blobs_history`; Silver/Gold never read them.
+  - `REPLICA IDENTITY FULL` set on all 65 tables (`server/scripts/set-replica-identity.ts`, `replica-identity-owner.sql`; 56 tables are owned by the login, 9 by the app role).
+  - Test: a test RR's insert, 7 updates and delete appeared in `lb_rrs_history` within seconds. Starting the feed restarted the database compute once.
+- **Silver** (10 views, `analytics/silver.sql`) and first **Gold** slice (`dim_user`, `dim_stage`, `fact_rr`, `fact_stage_event`, `fact_stage_status`, `fact_draft_funnel`, `analytics/gold.sql`). Views, not tables, on purpose. Verified equal to `/rrs/stats` (8 in progress, 4 waiting on RR Team, 4 on Privacy, 0 rework). UUIDs are BINARY in Bronze and converted in Silver.
+- **Dashboard proposal** (`docs/DASHBOARD_PROPOSAL.md`, commit `c3259fe`): all 65 tables classified (8 Core, 5 Context, 36 Next, 16 No), KPI definitions, filters, page layout, role visibility, mock-data plan, seven open decisions for the in-charge.
+
+**Waiting on the user**
+- Review of the proposal. Then: build the mock-data generator (plan: separate schema `rr_analytics.bronze_seed`, `is_seed` flag, about 250 RRs over 12 months, fixed random seed; no write to the live app). The in-charge has not yet answered whether synthetic data is acceptable.
+
+**State left behind**
+- The deployed portal app is STOPPED by the workspace (`databricks apps start rr-portal`). The latest portal changes (`/rrs/stats`, masking fixes) are committed but the last deploy predates `/rrs/stats`.
+- No local servers are running. Nothing is pushed to a remote.
+- Helpers used for Databricks SQL live in the session scratchpad only (`dbsql.py`, `run_file.py`); the SQL itself is in `analytics/`.
+
+**Still open**
+- Super Admin page rewiring to real stats; manager and gate-team scoped views; the remaining Gold facts; the AI/BI dashboard on Gold; server tsconfig errors; security items (C-5, H-1, M-2) and CI items in `PROJECT_CHECKLIST.md`.
