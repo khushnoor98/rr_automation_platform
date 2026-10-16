@@ -1,6 +1,6 @@
 # Plan — keep raw PII out of the RR Document, and enforce the same labels in Unity Catalog
 
-Written 2026-10-15. Built the same day (phases 1–4). Status: **phases 0–5 built, verified and deployed 2026-10-15; 6 approved, catalog registered, blocked at the UC read grant (see SESSION_LOG 2026-10-16); 7 partly done.** Tick boxes as each item is done AND verified
+Written 2026-10-15. Built the same day (phases 1–4). Status: **phases 0–5 built, verified and deployed 2026-10-15; 6 DEFERRED 2026-10-16 (catalog `rr_lakebase` registered; nothing else created — see Phase 6); 7 partly done.** Tick boxes as each item is done AND verified
 (a test or a live check, not "it typechecks").
 
 ## 1. Problem, in one paragraph
@@ -91,8 +91,9 @@ the column is masked, Privacy is the escalation.
 - [x] Derived on every save from the **masked** JSON (JSON stays the UI's source of truth — low risk, UI unchanged); backfilled from existing documents
 - [x] Access in routes via the existing visibility check (no new RLS helper function)
 
-### Phase 6 — Unity Catalog policy (tested in the spike; needs a permanent catalog)
-- [ ] Register the Lakebase database as a catalog (`POST /api/2.0/postgres/catalogs?catalog_id=rr_lakebase`)
+### Phase 6 — Unity Catalog policy (tested in the spike; needs a permanent catalog) — DEFERRED 2026-10-16
+**Why deferred:** nothing reads `rr_sample_rows` / `rr_dictionary_rows` through Unity Catalog (the portal reads the JSON in `rr_document_sections`; no dashboard, Genie space or search index uses them), and values are already masked on save, so no reader sees raw data. The planned analytical dashboard uses RR statistics, not sample values. **Revisit if** those tables are ever exposed through a Databricks tool (AI/BI dashboard, Genie, notebooks). To resume: run `server/scripts/grant-uc-reader.ts "<uc owner role>"`, check `databricks tables list rr_lakebase rr_portal`, then the steps below. Legacy `rr_sample_data_rows` / `rr_table_sample_rows` are empty and unused; never exposed.
+- [x] Register the Lakebase database as a catalog (`POST /api/2.0/postgres/catalogs?catalog_id=rr_lakebase`) — done, ACTIVE, no schemas yet
 - [ ] Governed tag `rr_pii` (tag policy); tag `sample_value_1–3` columns
 - [ ] Mask function in a governance schema + ABAC policy `COLUMN MASK … TO account users EXCEPT <pii_readers group>`
 - [ ] Verify: a non-exempt principal reads masked values; an exempt one reads stored (already portal-masked) values; document the group membership steps
