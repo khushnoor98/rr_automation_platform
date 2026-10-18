@@ -183,3 +183,35 @@ After that: typed storage + Unity Catalog policy, then the browser walk-through,
 - **Mock data built and verified** (`analytics/seed.py`, schema `rr_analytics.bronze_seed`): 228 submitted RRs + 80 drafts over 12 months, 29 demo users, full stage and deployment history, a Privacy backlog in June, defect-escape bug fixes. Silver now merges it with an `is_seed` flag (13 views, `analytics/build_silver.py`), Gold carries `is_seed`. Real data is unchanged when demo rows are excluded. No application code reads `rr_analytics`. Remove with `DROP SCHEMA rr_analytics.bronze_seed CASCADE`.
 - **Corrections found while building:** the code gives every RR type the same three stages (the Minor and regularised variants in the docs are not implemented); the proposal's assumed state mix was inconsistent with its own durations and was updated to what the model produces.
 - **Next:** Gold additions (ETA/overdue, first-time approval, segment timestamps, defect escape, stale flag, deployment facts), then the AI/BI dashboard on Gold. The portal app is still stopped by the workspace.
+
+## 2026-10-17 — Gold additions built, AI/BI dashboard started
+
+**Done and verified**
+- **Gold additions** (`analytics/gold.sql`, commit `c565270`), all deployed to `rr_analytics.gold`:
+  - `fact_rr` gained `is_overdue` / `days_overdue` (past ETA and not live), `is_stale` (unfinished, no activity for 30 days, assumption), segment timestamps `approved_at` / `went_live_at` / `closed_at` and durations `approval_days`, `deployment_wait_days`, `post_deploy_days`, `end_to_end_days`, `days_live`, `total_send_backs`, `is_clean_pass`, `has_later_bugfix`, `days_to_first_bugfix`, and `as_of` (real now for real rows, frozen 2026-10-16 12:00 for demo rows). `cycle_days` and `completed_at` are kept (they end at the last stage event).
+  - New `fact_stage_round` (per RR per stage: send-backs, first-time approval, rounds to approval, hours to approval, currently sent back) and `fact_deployment_event` (per RR per follow-up step).
+  - `dim_stage` gained `target_hours` (48 for every stage) with `target_is_demo = true`; `fact_stage_status` gained `hours_waiting` and `is_beyond_target`.
+- **Checks matched the generator:** 201 completed / 20 in progress / 7 sent back; 56 RRs with a send-back; first-time approval 89% RR Team, 91% Privacy, 96% TOPs; 189 RRs deployed; real data still 8 RRs, all in progress; defect escape 12.6% of completed non-Bug-Fix RRs, median 25 days to the bug fix.
+- **Bug fixed:** the portal leaves `updated_at` empty on the first stage, so waiting time was blank for real RRs. `hours_waiting` now falls back to the submission time.
+
+**Findings**
+- Real data: 4 of 8 RRs are past ETA and every waiting stage has waited 600+ hours (test data left idle, not a defect).
+- Per-RR clean pass is 78% (156 of 201); the 89/91/96% figures are per stage. Label the dashboard tile "Clean pass rate (RR)".
+- Demo step durations in calendar days are about a third of the documented medians because the seed turns 1 business day into about 8 working hours. Not changed.
+- `approval_days` and `cycle_days` average the same on demo data (10.1 days); both are kept.
+
+**Dashboard (Databricks AI/BI, built by the user in the UI)**
+- Dashboard "RR Analytics" created on the serverless warehouse with four datasets: `ds_rr` (`fact_rr`), `ds_waiting` (waiting stages joined to RR filter fields), `ds_trend` (monthly median and p90 approval days), `ds_funnel` (`fact_draft_funnel`). All queries ran.
+- Currently adding the five KPI counters on page 1 (Total RRs, Awaiting approval, Overdue, Avg approval time, Clean pass rate). In this UI the dataset is chosen through the field picker (+ next to Value), after switching the visualization type to Counter.
+
+**Plan for the dashboard (from `docs/DASHBOARD_PROPOSAL.md`)**
+1. **Overview:** the five tiles; RRs per month by type; median and p90 approval-time trend; draft funnel; filters (date, release type, demo data, vertical, platform); a "Demo data" banner.
+2. **Teams and queues:** waiting per team and oldest wait, stage turnaround, approver workload, throughput per week.
+3. **Quality:** rework rate trend, send-backs by stage, ETA slippage with reasons, defect escape (proxy).
+4. **After deployment:** time to close, duration per follow-up step, planned vs actual deployment, stacked end-to-end bar.
+5. **RR detail** drill-through. Then publish, check each tile against the numbers above.
+- After the admin dashboard: in-portal analytics for manager/admin, then gate teams and developers, with role scoping enforced by the server (Unity Catalog cannot separate portal roles on Free Edition). Super Admin page still to be rewired to real stats.
+
+**Still open**
+- Six questions for the in-charge (label of approval time, ETA meaning, real stage durations and targets, final rejected state, deployment outcome, real anonymised sample).
+- The portal app is still stopped by the workspace. Nothing pushed to a remote.
