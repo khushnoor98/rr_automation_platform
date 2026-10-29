@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Add } from "@carbon/icons-react";
 import { RRTable } from "./RRTeamManagerPage";
-import { useRRs, toTableItem } from "../../../hooks/useRRs";
+import { useRRs, toTableItem, toLifecycleStatus } from "../../../hooks/useRRs";
 import { font, fontSemi } from "../../styles/tokens";
 import type { UserRole } from "../sidebar/types";
 
@@ -20,7 +20,9 @@ export function RRDevTeamPage({
   const canCreateRR = role === "developer" || role === "pdm";
   const [filter, setFilter] = useState<FilterKey>("All");
   const { data: serverRRs = [] } = useRRs();
-  const allRRs = serverRRs.map(toTableItem);
+  // The developer's Task Manager shows the lifecycle (In Progress, Pending ...). Whether an RR Team
+  // member has been assigned is the RR Manager's concern, so "Unassigned" must not hide an RR from its tab.
+  const allRRs = serverRRs.map((r) => ({ ...toTableItem(r), status: toLifecycleStatus(r.status) }));
   const filtered = filter === "All" ? allRRs : allRRs.filter((r) => r.status === filter);
 
   return (

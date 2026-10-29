@@ -14,6 +14,8 @@ export interface ServerRR {
   display_id: string | null;
   title: string;
   type: string;
+  /** What the server actually sends for the RR type ("normal" | "minor" | "bug-fix"). */
+  rr_type?: string;
   status: string;
   eta: string | null;
   completion: number;
@@ -187,6 +189,23 @@ export function toDisplayStatus(status: string, rrTeamMember: string): TableRRSt
   }
 }
 
+// The server sends rr_type as a slug; the tables show a label.
+const RR_TYPE_LABEL: Record<string, string> = { normal: "Normal RR", minor: "Minor RR", "bug-fix": "Bug Fix" };
+export function rrTypeLabel(r: { rr_type?: string; type?: string }): string {
+  const raw = r.rr_type ?? r.type ?? "";
+  return RR_TYPE_LABEL[raw] ?? raw;
+}
+
+// Lifecycle status only (no "Unassigned"): what the developer's Task Manager filters on.
+export function toLifecycleStatus(status: string): Exclude<TableRRStatus, "Unassigned"> {
+  switch (status) {
+    case "in_progress": return "In Progress";
+    case "completed":   return "Completed";
+    case "rejected":    return "Rejected";
+    default:            return "Pending";
+  }
+}
+
 export function toTableItem(r: ServerRR): TableRRItem {
   return {
     id: r.id,
@@ -194,7 +213,7 @@ export function toTableItem(r: ServerRR): TableRRItem {
     // — a still-draft RR falls back to its raw id, same as before this field existed.
     displayId: r.display_id ?? r.id,
     title: r.title,
-    type: r.type,
+    type: rrTypeLabel(r),
     team: "RR Team",
     owner: r.created_by_name ?? r.created_by,
     rrTeamMember: r.rr_team_member || "",
@@ -237,7 +256,7 @@ export function toDashboardItem(r: ServerRR): DashboardRRItem {
     id: r.id,
     displayId: r.display_id ?? r.id,
     title: r.title,
-    type: r.type,
+    type: rrTypeLabel(r),
     status: toDisplayStatus(r.status, r.rr_team_member),
     eta: r.eta ?? "",
     completion: r.completion,
