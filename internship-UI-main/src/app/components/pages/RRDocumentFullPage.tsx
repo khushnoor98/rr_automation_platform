@@ -102,6 +102,8 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
             attached={attached}
             retentionAnswer={formData["tbl-retention-gt1y"]}
             showRetention
+            piiTag={formData["tbl-pii-tag"]}
+            piiVerifiedBy={formData["tbl-pii-verified-by"]}
           />
         )}
 

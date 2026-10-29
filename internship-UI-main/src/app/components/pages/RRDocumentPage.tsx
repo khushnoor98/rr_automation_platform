@@ -13,6 +13,8 @@ import { AttachmentField } from "../shared/AttachmentField";
 import { DerivedField, StatusChip } from "../shared/DerivedField";
 import { useDocumentContext } from "../../../hooks/useDocumentContext";
 import { useAttachments } from "../../../hooks/useAttachments";
+import { ChoiceButtons, ShortInput } from "../shared/DocInputs";
+import { RETENTION_QUESTION, RETENTION_APPROVAL_DAYS, CLUSTER_SIZES, ARB_CLUSTER_TYPES, YES_NO, YES_NO_NA } from "../shared/docConfig";
 
 // ─── Execution step field ─────────────────────────────────────────────────────
 // Local to this file — used only by SectionContent's "execution-steps" case.
@@ -76,14 +78,15 @@ function InfosecMailStatus({ rrId }: { rrId?: string }) {
 
 // ─── Section content map ──────────────────────────────────────────────────────
 export const SECTION_META: Record<string, { title: string; subtitle: string }> = {
-  introduction:        { title: "Introduction",       subtitle: "Business context, scope, and component details" },
+  introduction:        { title: "Introduction",       subtitle: "Business context, scope, cluster, job and component details" },
   "data-paths":        { title: "Data Paths",          subtitle: "Source-to-destination paths, Kafka topics, and ES indices" },
-  "table-information": { title: "Table Information",   subtitle: "Table metadata, job mapping, data dictionary, and retention" },
+  "table-information": { title: "Table Information",   subtitle: "Table metadata, job mapping, data dictionary, PII tag, retention and ARB" },
   dfd:                 { title: "Data Flow Diagram",   subtitle: "DFD upload and reference data" },
-  "delivery-checklist":{ title: "Delivery Checklist",  subtitle: "End-user lists, reconciliation logs, and impact analysis" },
-  "execution-steps":   { title: "Execution Steps",     subtitle: "Deployment workflow, rollback, and sanity steps" },
-  "test-results":      { title: "Test Results",        subtitle: "Screenshots and dev test statistics" },
+  "delivery-checklist":{ title: "Delivery Checklist",  subtitle: "End users and dashboards" },
+  impact:              { title: "Impact",              subtitle: "Impact mail, JDAP, systems impacted and downtime" },
+  "execution-steps":   { title: "Execution Steps",     subtitle: "Deployment workflow, rollback, sanity and migration" },
   infosec:             { title: "Infosec",             subtitle: "Sample data and data dictionary for security review" },
+  "test-results":      { title: "Test Results",        subtitle: "Screenshots and dev test statistics" },
 };
 
 interface SectionContentProps {
@@ -146,11 +149,25 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
             />
           </Field>
           <div className={dividerClass} />
+          <Field label="Ingestion cluster" flagButton={flag("intro-cluster-ingestion")}>
+            <ChoiceButtons options={CLUSTER_SIZES} value={formData?.["intro-cluster-ingestion"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("intro-cluster-ingestion", v)} />
+          </Field>
+          <Field label="KPI compute" flagButton={flag("intro-cluster-kpi")}>
+            <ShortInput placeholder="For example Serverless" defaultValue={formData?.["intro-cluster-kpi"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("intro-cluster-kpi", v)} />
+          </Field>
+          <Field label="Job name" flagButton={flag("intro-job-name")}>
+            <ShortInput placeholder="Databricks job name (compulsory)" defaultValue={formData?.["intro-job-name"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("intro-job-name", v)} />
+          </Field>
+          <Field label="Pipeline name (optional)" flagButton={flag("intro-pipeline-name")}>
+            <ShortInput placeholder="Pipeline name, if any" defaultValue={formData?.["intro-pipeline-name"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("intro-pipeline-name", v)} />
+          </Field>
+          <div className={dividerClass} />
           <Field label="Details of Components Used" flagButton={flag("intro-components")}>
             <EditableTable columns={["Component", "Version", "Environment", "Owner"]} readOnly={reviewerMode} value={formData?.["intro-components"]} onChange={(v) => onFormChange?.("intro-components", v)} />
           </Field>
-          <Field label="Checklist – Scripts" flagButton={flag("intro-scripts")}>
-            <EditableTable columns={["Script Name", "Type", "Status", "Approver"]} readOnly={reviewerMode} value={formData?.["intro-scripts"]} onChange={(v) => onFormChange?.("intro-scripts", v)} />
+          {/* new key: the columns changed, the old "intro-scripts" values stay untouched in the database */}
+          <Field label="Checklist – Files" flagButton={flag("intro-files")}>
+            <EditableTable columns={["File Name", "Description", "Size", "Attachment", "CI/CD Path"]} readOnly={reviewerMode} value={formData?.["intro-files"]} onChange={(v) => onFormChange?.("intro-files", v)} />
           </Field>
           <Field label="Checklist – Deployment & DAG Files" flagButton={flag("intro-dag")}>
             <EditableTable columns={["File Name", "Path", "Version", "Validated"]} readOnly={reviewerMode} value={formData?.["intro-dag"]} onChange={(v) => onFormChange?.("intro-dag", v)} />
@@ -240,37 +257,52 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
               onChange={(v) => onFormChange?.("tbl-retention", v)}
             />
           </Field>
-          <Field label="Retention over 1 year?" flagButton={flag("tbl-retention-gt1y")}>
-            <div className="flex gap-2">
-              {["Yes", "No"].map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  disabled={reviewerMode}
-                  onClick={() => onFormChange?.("tbl-retention-gt1y", opt)}
-                  className={`px-4 py-1.5 rounded-lg text-xs border transition-colors ${font} ${
-                    formData?.["tbl-retention-gt1y"] === opt
-                      ? "bg-blue-600 border-blue-600 text-white"
-                      : "bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-600"
-                  } ${reviewerMode ? "cursor-default" : ""}`}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
+          <Field label={RETENTION_QUESTION} flagButton={flag("tbl-retention-gt1y")}>
+            <ChoiceButtons options={YES_NO} value={formData?.["tbl-retention-gt1y"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("tbl-retention-gt1y", v)} />
           </Field>
           {formData?.["tbl-retention-gt1y"] === "Yes" && (
             <Field label="Retention approval mail" flagButton={flag("retention-approval")}>
-              <AttachmentField rrId={rrId} fieldKey="retention-approval" hint="Retention beyond 1 year needs its approval mail attached" readOnly={reviewerMode} required />
+              <AttachmentField rrId={rrId} fieldKey="retention-approval" hint={`Retention beyond ${RETENTION_APPROVAL_DAYS} days needs its approval mail attached`} readOnly={reviewerMode} required />
             </Field>
           )}
-          <Field label="ARB Detail" flagButton={flag("tbl-arb")}>
-            <TextArea
-              placeholder="Architecture Review Board submission reference and approval date..."
-              defaultValue={formData?.["tbl-arb"] ?? ""}
-              readOnly={reviewerMode}
-              onChange={(v) => onFormChange?.("tbl-arb", v)}
-            />
+          <div className={dividerClass} />
+          <Field label="Databricks tag applied for PII / SPI columns" flagButton={flag("tbl-pii-tag")}>
+            <ChoiceButtons options={YES_NO_NA} value={formData?.["tbl-pii-tag"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("tbl-pii-tag", v)} />
+          </Field>
+          {formData?.["tbl-pii-tag"] === "Yes" && (
+            <Field label="Tag verified by" flagButton={flag("tbl-pii-verified-by")}>
+              <ShortInput placeholder="Name of the person who verified the tag" defaultValue={formData?.["tbl-pii-verified-by"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("tbl-pii-verified-by", v)} />
+            </Field>
+          )}
+          <div className={dividerClass} />
+          <Field label="ARB (from the ARB registry)" flagButton={flag("arb-registry")}>
+            <DerivedField source="ARB registry" empty="No ARB is linked to this RR yet.">
+              {ctx?.arb && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`text-[13px] text-neutral-100 truncate ${font}`}>
+                    {ctx.arb.arb_number} · {ctx.arb.name}{ctx.arb.schedule_date ? ` · ${ctx.arb.schedule_date}` : ""}
+                  </span>
+                  <StatusChip status={ctx.arb.status ?? "Pending"} />
+                </div>
+              )}
+            </DerivedField>
+          </Field>
+          {!!formData?.["tbl-arb"] && (
+            <Field label="ARB Detail (earlier free-text entry)" flagButton={flag("tbl-arb")}>
+              <TextArea defaultValue={formData["tbl-arb"]} readOnly onChange={() => {}} />
+            </Field>
+          )}
+          <Field label="ARB cluster type" flagButton={flag("arb-cluster-type")}>
+            <ChoiceButtons options={ARB_CLUSTER_TYPES} value={formData?.["arb-cluster-type"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("arb-cluster-type", v)} />
+          </Field>
+          <Field label="ARB attendees" flagButton={flag("arb-attendees")}>
+            <ShortInput placeholder="Names of the attendees" defaultValue={formData?.["arb-attendees"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("arb-attendees", v)} />
+          </Field>
+          <Field label="ARB approved by" flagButton={flag("arb-approved-by")}>
+            <ShortInput placeholder="Approver name" defaultValue={formData?.["arb-approved-by"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("arb-approved-by", v)} />
+          </Field>
+          <Field label="ARB approval mail" flagButton={flag("arb-mail")}>
+            <AttachmentField rrId={rrId} fieldKey="arb-mail" hint="The ARB approval mail · eml, msg, pdf, png, jpg" readOnly={reviewerMode} required />
           </Field>
         </div>
       );
@@ -308,9 +340,14 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
               onChange={(v) => onFormChange?.("dlv-dashboards", v)}
             />
           </Field>
-          <div className={dividerClass} />
-          <Field label="Reconciliation Control Logs" flagButton={flag("dlv-recon")}>
-            <EditableTable columns={["Control ID", "Type", "Source", "Target", "Threshold", "Status"]} readOnly={reviewerMode} value={formData?.["dlv-recon"]} onChange={(v) => onFormChange?.("dlv-recon", v)} />
+        </div>
+      );
+
+    case "impact":
+      return (
+        <div className="flex flex-col gap-4">
+          <Field label="Mail to Databricks stakeholders" flagButton={flag("impact-mail")}>
+            <AttachmentField rrId={rrId} fieldKey="impact-mail" hint="The impact mail sent to Databricks stakeholders · eml, msg, pdf, png, jpg" readOnly={reviewerMode} required />
           </Field>
           <Field label="Impact Analysis" flagButton={flag("dlv-impact")}>
             <TextArea
@@ -319,6 +356,30 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
               readOnly={reviewerMode}
               onChange={(v) => onFormChange?.("dlv-impact", v)}
             />
+          </Field>
+          <div className={dividerClass} />
+          <Field label="Is this change JDAP?" flagButton={flag("impact-is-jdap")}>
+            <ChoiceButtons options={YES_NO} value={formData?.["impact-is-jdap"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("impact-is-jdap", v)} />
+          </Field>
+          {formData?.["impact-is-jdap"] === "Yes" && (
+            <>
+              <Field label="JDAP team required" flagButton={flag("impact-jdap-team")}>
+                <ShortInput placeholder="Team that must be involved" defaultValue={formData?.["impact-jdap-team"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("impact-jdap-team", v)} />
+              </Field>
+              <Field label="JDAP SOP" flagButton={flag("impact-jdap-sop")}>
+                <AttachmentField rrId={rrId} fieldKey="impact-jdap-sop" hint="The SOP document" readOnly={reviewerMode} required />
+              </Field>
+            </>
+          )}
+          <div className={dividerClass} />
+          <Field label="Business impact outside Databricks" flagButton={flag("sys-impact-outside")}>
+            <TextArea placeholder="Teams or processes outside Databricks that are affected..." rows={2} defaultValue={formData?.["sys-impact-outside"] ?? ""} readOnly={reviewerMode} onChange={(v) => onFormChange?.("sys-impact-outside", v)} />
+          </Field>
+          <Field label="ISO systems impacted" flagButton={flag("sys-impact-iso")}>
+            <TextArea placeholder="NovelVox, MyJio, Chatbot, IVR, Enterprise, other..." rows={2} defaultValue={formData?.["sys-impact-iso"] ?? ""} readOnly={reviewerMode} onChange={(v) => onFormChange?.("sys-impact-iso", v)} />
+          </Field>
+          <Field label="Downtime window required" flagButton={flag("sys-downtime")}>
+            <ShortInput placeholder="For example 02:00 to 03:00, or None" defaultValue={formData?.["sys-downtime"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("sys-downtime", v)} />
           </Field>
         </div>
       );
@@ -339,18 +400,12 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <StepField num={11} label="Sanity Steps"                hint="Validation queries and checks post-deployment..." value={formData?.["exec-11"]} onChange={(v) => onFormChange?.("exec-11", v)} readOnly={reviewerMode} />
           <StepField num={12} label="Rollback Steps"              hint="Step-by-step rollback instructions if deployment fails..." value={formData?.["exec-12"]} onChange={(v) => onFormChange?.("exec-12", v)} readOnly={reviewerMode} />
           <StepField num={13} label="Data Migration"              hint="Historical data migration approach and cutover plan..." value={formData?.["exec-13"]} onChange={(v) => onFormChange?.("exec-13", v)} readOnly={reviewerMode} />
+          <Field label="Data migration script" flagButton={flag("migration-script")}>
+            <AttachmentField rrId={rrId} fieldKey="migration-script" hint="For example the Distcp script" readOnly={reviewerMode} />
+          </Field>
           <div className={dividerClass} />
           <Field label="Infosec Approval" flagButton={flag("exec-infosec")}>
             <InfosecMailStatus rrId={rrId} />
-          </Field>
-          <Field label="Ranger Policies" flagButton={flag("exec-ranger")}>
-            <TextArea
-              placeholder="Ranger policies created for this release — names or links."
-              rows={2}
-              defaultValue={formData?.["exec-ranger"] ?? ""}
-              readOnly={reviewerMode}
-              onChange={(v) => onFormChange?.("exec-ranger", v)}
-            />
           </Field>
           <StepField num={16} label="Reprocess Failed Job" hint="Commands and runbook for reprocessing failed Airflow jobs..." value={formData?.["exec-16"]} onChange={(v) => onFormChange?.("exec-16", v)} readOnly={reviewerMode} />
         </div>
@@ -361,16 +416,17 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-4 gap-3">
             <AttachmentField rrId={rrId} fieldKey="test-screenshot-dev"      variant="card" label="Dev Test Screenshot"        hint="Dev test run output" readOnly={reviewerMode} />
-            <AttachmentField rrId={rrId} fieldKey="test-screenshot-tuning"   variant="card" label="Dr. Elephant (Tuning Tool)" hint="Spark tuning screenshot" readOnly={reviewerMode} />
-            <AttachmentField rrId={rrId} fieldKey="test-screenshot-airflow"  variant="card" label="Airflow Screenshot"         hint="DAG run status" readOnly={reviewerMode} />
             <AttachmentField rrId={rrId} fieldKey="test-screenshot-overview" variant="card" label="Test Results Overview"      hint="Summary screenshot" readOnly={reviewerMode} required />
+            <AttachmentField rrId={rrId} fieldKey="test-screenshot-connectivity" variant="card" label="Connectivity with TOPs Databricks Prod" hint="Connectivity screenshot" readOnly={reviewerMode} />
+            <AttachmentField rrId={rrId} fieldKey="test-screenshot-kafka" variant="card" label="Kafka connectivity with source" hint="Only if the source is Kafka" readOnly={reviewerMode} />
           </div>
-          <Field label="Dev Test Statistics" flagButton={flag("test-stats")}>
+          {/* new key: the columns changed, the old "test-stats" values stay untouched in the database */}
+          <Field label="Dev Test Statistics" flagButton={flag("test-dev-stats")}>
             <EditableTable
-              columns={["Test Case ID", "Description", "Expected Result", "Actual Result", "Status", "Executed By"]}
+              columns={["Table Name", "Avg data size per day", "Avg record count per day", "Avg files per day", "Avg size per file"]}
               readOnly={reviewerMode}
-              value={formData?.["test-stats"]}
-              onChange={(v) => onFormChange?.("test-stats", v)}
+              value={formData?.["test-dev-stats"]}
+              onChange={(v) => onFormChange?.("test-dev-stats", v)}
             />
           </Field>
         </div>
@@ -411,8 +467,12 @@ function baseValidationFields(section: string): FieldToValidate[] {
         { key: "intro-benefits", label: "Business Benefits", kind: "text" },
         { key: "intro-kpis", label: "List of KPIs", kind: "table" },
         { key: "intro-scope", label: "Purpose and Scope", kind: "text" },
+        { key: "intro-cluster-ingestion", label: "Ingestion cluster", kind: "short" },
+        { key: "intro-cluster-kpi", label: "KPI compute", kind: "short", required: false },
+        { key: "intro-job-name", label: "Job name", kind: "short" },
+        { key: "intro-pipeline-name", label: "Pipeline name", kind: "short", required: false },
         { key: "intro-components", label: "Details of Components Used", kind: "table" },
-        { key: "intro-scripts", label: "Checklist – Scripts", kind: "table" },
+        { key: "intro-files", label: "Checklist – Files", kind: "table" },
         { key: "intro-dag", label: "Checklist – Deployment & DAG Files", kind: "table" },
       ];
 
@@ -435,10 +495,16 @@ function baseValidationFields(section: string): FieldToValidate[] {
         { key: "tbl-sample", label: "Final / Intermediate Table Sample", kind: "table" },
         { key: "tbl-sample-data", label: "Sample Data", kind: "table", required: false },
         { key: "tbl-freq", label: "Final / Intermediate Table Data Frequency", kind: "table", required: false },
-        { key: "tbl-retention-gt1y", label: "Retention over 1 year?", kind: "short" },
+        { key: "tbl-retention-gt1y", label: RETENTION_QUESTION, kind: "short" },
         { key: "retention-approval", label: "Retention approval mail", kind: "upload", required: false },
         { key: "tbl-retention", label: "Retention Period", kind: "text" },
-        { key: "tbl-arb", label: "ARB Detail", kind: "text" },
+        { key: "tbl-pii-tag", label: "Databricks tag applied for PII / SPI columns", kind: "short" },
+        { key: "tbl-pii-verified-by", label: "Tag verified by", kind: "short", required: false },
+        { key: "arb-registry", label: "ARB (from the ARB registry)", kind: "short" },
+        { key: "arb-cluster-type", label: "ARB cluster type", kind: "short" },
+        { key: "arb-attendees", label: "ARB attendees", kind: "short" },
+        { key: "arb-approved-by", label: "ARB approved by", kind: "short" },
+        { key: "arb-mail", label: "ARB approval mail", kind: "upload" },
       ];
 
     case "dfd":
@@ -451,8 +517,18 @@ function baseValidationFields(section: string): FieldToValidate[] {
       return [
         { key: "dlv-users", label: "Business End Users", kind: "text", minLength: 3 },
         { key: "dlv-dashboards", label: "Dashboards & Reports Currently Running", kind: "text" },
-        { key: "dlv-recon", label: "Reconciliation Control Logs", kind: "table" },
+      ];
+
+    case "impact":
+      return [
+        { key: "impact-mail", label: "Mail to Databricks stakeholders", kind: "upload" },
         { key: "dlv-impact", label: "Impact Analysis", kind: "text" },
+        { key: "impact-is-jdap", label: "Is this change JDAP?", kind: "short" },
+        { key: "impact-jdap-team", label: "JDAP team required", kind: "short", required: false },
+        { key: "impact-jdap-sop", label: "JDAP SOP", kind: "upload", required: false },
+        { key: "sys-impact-outside", label: "Business impact outside Databricks", kind: "text", required: false },
+        { key: "sys-impact-iso", label: "ISO systems impacted", kind: "text", required: false },
+        { key: "sys-downtime", label: "Downtime window required", kind: "short", required: false },
       ];
 
     case "execution-steps":
@@ -471,17 +547,17 @@ function baseValidationFields(section: string): FieldToValidate[] {
         { key: "exec-12", label: "12. Rollback Steps", kind: "status", status: "fail" },
         { key: "exec-13", label: "13. Data Migration", kind: "status", status: "pass" },
         { key: "exec-infosec", label: "Infosec Approval", kind: "short" },
-        { key: "exec-ranger", label: "Ranger Policies", kind: "text", required: false },
         { key: "exec-16", label: "16. Reprocess Failed Job", kind: "status", required: false },
+        { key: "migration-script", label: "Data migration script", kind: "upload", required: false },
       ];
 
     case "test-results":
       return [
         { key: "test-screenshot-dev", label: "Dev Test Screenshot", kind: "upload", required: false },
-        { key: "test-screenshot-tuning", label: "Dr. Elephant (Tuning Tool)", kind: "upload", required: false },
-        { key: "test-screenshot-airflow", label: "Airflow Screenshot", kind: "upload", required: false },
         { key: "test-screenshot-overview", label: "Test Results Overview", kind: "upload" },
-        { key: "test-stats", label: "Dev Test Statistics", kind: "table" },
+        { key: "test-screenshot-connectivity", label: "Connectivity with TOPs Databricks Prod", kind: "upload", required: false },
+        { key: "test-screenshot-kafka", label: "Kafka connectivity with source", kind: "upload", required: false },
+        { key: "test-dev-stats", label: "Dev Test Statistics", kind: "table" },
       ];
 
     case "infosec":
@@ -501,7 +577,15 @@ function baseValidationFields(section: string): FieldToValidate[] {
 // pass/fail badges) the same way.
 const TABLE_STEPS = new Set(["exec-2", "exec-10"]);
 // Fields whose value is derived from other portal data, not typed (see useDocumentContext).
-const DERIVED_KEYS: Record<string, true> = { "tbl-owner": true, "tbl-src-approval": true, "exec-infosec": true };
+const DERIVED_KEYS: Record<string, true> = { "tbl-owner": true, "tbl-src-approval": true, "exec-infosec": true, "arb-registry": true };
+
+// Fields that are required only when an earlier answer calls for them.
+export const CONDITIONAL_REQUIRED: Record<string, (fd: Record<string, string>) => boolean> = {
+  "retention-approval": (fd) => fd["tbl-retention-gt1y"] === "Yes",
+  "tbl-pii-verified-by": (fd) => fd["tbl-pii-tag"] === "Yes",
+  "impact-jdap-team": (fd) => fd["impact-is-jdap"] === "Yes",
+  "impact-jdap-sop": (fd) => fd["impact-is-jdap"] === "Yes",
+};
 
 export function getSectionValidationFields(
   section: string,
@@ -512,16 +596,15 @@ export function getSectionValidationFields(
   return baseValidationFields(section).map((f): FieldToValidate => {
     const v = formData[f.key];
     if (f.key in DERIVED_KEYS) return { ...f, kind: "short", value: derived[f.key] ?? "" };
+    const cond = CONDITIONAL_REQUIRED[f.key];
     if (f.kind === "upload") {
-      // required only when the question that triggers it was answered Yes
-      const required = f.key === "retention-approval" ? formData["tbl-retention-gt1y"] === "Yes" : f.required;
-      return { ...f, required, value: attached.includes(f.key) ? "file" : "" };
+      return { ...f, required: cond ? cond(formData) : f.required, value: attached.includes(f.key) ? "file" : "" };
     }
     if (f.kind === "table" || (f.kind === "status" && TABLE_STEPS.has(f.key))) {
       return { ...f, kind: "table", value: tableHasData(v) ? "rows" : "" };
     }
     if (f.kind === "status") return { ...f, kind: "text", status: undefined, value: v ?? "", minLength: 1 };
-    if (f.kind === "text" || f.kind === "short") return { ...f, value: v ?? "" };
+    if (f.kind === "text" || f.kind === "short") return { ...f, required: cond ? cond(formData) : f.required, value: v ?? "" };
     return f;
   });
 }

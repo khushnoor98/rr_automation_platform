@@ -35,6 +35,7 @@ export function derivedSummaries(ctx: DocumentContext | undefined, attached: str
   if (ctx) {
     const owners = [...new Set(ctx.sources.map((s) => s.owner).filter((o): o is string => !!o))];
     if (owners.length) out["tbl-owner"] = owners.join(", ");
+    if (ctx.arb) out["arb-registry"] = `${ctx.arb.arb_number} ${ctx.arb.status ?? "Pending"}`;
     if (ctx.sources.length) {
       const ok = ctx.sources.filter((s) => /^approved$/i.test(s.status)).length;
       out["tbl-src-approval"] = `${ok} of ${ctx.sources.length} approved`;
