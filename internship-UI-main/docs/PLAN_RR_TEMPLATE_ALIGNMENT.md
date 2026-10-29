@@ -1,81 +1,125 @@
-# Plan: align the RR Document with the Databricks release-note template
+# Plan: align the RR Document and the analytics with the Databricks release-note template
 
-Drafted 2026-10-27 from the template the user shared (Databricks version, sections 1 to 11) and a read of `RRDocumentPage.tsx`, `RRDocumentFullPage.tsx` and `server/routes/rrs.ts`. **Plan only, nothing changed yet.** Items marked **assumption** need the in-charge's confirmation.
+Revised 2026-10-27. **Plan only; no application code has been changed for this plan** (two unfinished edits exist in the working tree, see section 1). Source: the Databricks release-note template the user shared (sections 1 to 11), `RRDocumentPage.tsx`, `RRDocumentFullPage.tsx`, `PrivacyChecklist.tsx`, `server/routes/rrs.ts`, and the analytics scripts. Items marked **assumption** need the in-charge's confirmation.
 
-## 1. What the code allows (checked)
+## 0. Decisions needed before building
 
-- Document fields are free-form: `PATCH /rrs/:id` accepts any `form_data` key matching `DOC_KEY` (`server/routes/rrs.ts`, around line 677), stored one row per key in `rr_document_sections`. **Adding or renaming a field needs no database migration.**
-- The page registry is a per-section list of `{ key, label, kind, required, minLength }` in `RRDocumentPage.tsx` (around lines 425 to 485). It drives completeness and the "what is missing" check. The form widgets are separate JSX in the same file.
-- Only one other file reads a document key: `RRDocumentFullPage.tsx` reads `tbl-retention-gt1y` for the Privacy checklist. Nothing else in `src`, `server` or `shared` reads the keys being changed.
-- Old saved values stay in the database under their old keys. Removing a field from the form hides it; it does not delete data.
-
-## 2. Open questions (assumptions used until answered)
-
-| # | Question | Assumption used in this plan |
+| # | Decision | Default used in this plan |
 |---|---|---|
-| 1 | Retention approval threshold: 7 days (this template) or 1 year (portal today)? | **7 days**, kept as one constant so it is a one-line change |
-| 2 | Is the Databricks template the one to follow from now on? | Yes |
-| 3 | Do Minor RR and Bug Fix get the new fields? | **Normal RR only** in this pass; Minor and Bug Fix are a follow-up |
+| D1 | Retention approval threshold: 7 days (template) or 1 year (portal today) | **7 days**, one constant (`RETENTION_APPROVAL_DAYS`), changeable in one line |
+| D2 | Which fields become required (section 3.4) | The list in 3.4; review it, since every required field raises the send-back rate |
+| D3 | ARB: re-type the details, or take number, date and status from the ARB registry we already built | **Take them from the registry**; type only what the registry lacks (cluster type, attendees, approved by, mail) |
+| D4 | Work on a branch and merge to `main` only when verified | **Yes.** A push to `main` runs the CI deploy to production |
+| D5 | Scope: Normal RR only now; Minor RR and Bug Fix later | **Normal RR only** |
 
-## 3. Field changes (Normal RR document)
+## 1. Starting state
 
-### Add
-| Key | Section | Label | Kind | Required |
-|---|---|---|---|---|
-| `intro-cluster-ingestion` | Introduction | Ingestion cluster (Small / Medium / Large) | short (dropdown) | yes |
-| `intro-cluster-kpi` | Introduction | KPI compute (Serverless or other) | short | no |
-| `tbl-pii-tag-applied` | Table Information | Databricks tag applied for PII / SPI columns | short (Yes / No / NA) | yes |
-| `tbl-pii-verified-by` | Table Information | Verified by | short | yes if tag applied |
-| `arb-no`, `arb-cluster-type`, `arb-date`, `arb-attendees`, `arb-approved-by`, `arb-mail` | Table Information | ARB detail (structured, replaces free text) | short x5, upload | yes for a Normal RR |
-| `impact-mail` | Impact | Impact mail to Databricks stakeholders | upload | yes |
-| `impact-jdap-team`, `impact-jdap-sop` | Impact | Team required, SOP (only when the change is JDAP) | text, upload | conditional |
-| `sys-impact-outside` | Business / Systems impact | Business impact outside Databricks | text | no |
-| `sys-impact-iso` | Business / Systems impact | ISO systems impacted (NovelVox, MyJio, Chatbot, IVR, Enterprise, other) | text | no |
-| `sys-downtime` | Business / Systems impact | Downtime window required | short | no |
-| `migration-script`, `migration-sample` | Execution | Data migration script and sample (for example Distcp) | upload | no |
+- `main` is pushed (`dfa89ea`). The live apps run the 24 Oct deployment.
+- Two **unfinished, uncommitted** edits from an earlier attempt: `src/app/components/shared/docConfig.ts` (new) and `PrivacyChecklist.tsx` (retention wording, two new props). They are the start of Phase A. Recommended: move them onto the feature branch and keep them, or revert them; either is one command.
+- Facts the plan relies on (all checked in code):
+  - Document fields are free-form keys (`DOC_KEY` in `server/routes/rrs.ts`), stored one row per key. **No database migration is needed for new or renamed fields.**
+  - A table field is saved as JSON rows keyed by **column name**. If a table's columns are renamed under the same key, the old values stop showing and the next save would drop them. **Rule: any table whose columns change gets a new key; the old key is left alone.**
+  - The linked ARB is already available to the form (`useDocumentContext`: number, name, status, schedule date).
+  - Tabs are built from `SECTION_META` (order = tab order). It is used only by the two document files.
+  - **A send-back already records why.** `PATCH /rrs/:id/stages/:stageId` with `status = revise` stores the reviewer's per-field flags and comments as JSON in `rr_stage_transitions.detail`. The analytics just do not read it yet (Phase B).
 
-### Change
-| Key | Today | Template | Change |
+## 2. Working rules
+
+1. Work on branch `rr-template-alignment`. Merge to `main` (which deploys) only after Phase A is verified.
+2. Data is never deleted. Hidden fields keep their stored values.
+3. One phase at a time; stop after each for review.
+4. Every phase ends with: type check, unit tests, the live masking run, and a short manual walk-through.
+
+## 3. Phase A: the RR Document (Normal RR)
+
+### 3.1 Files
+`shared/docConfig.ts` (new), `pages/RRDocumentPage.tsx` (fields, tab list, validation list), `pages/RRDocumentFullPage.tsx` (privacy props), `shared/PrivacyChecklist.tsx`, `src/tests/` (new tests). No server or database change.
+
+### 3.2 Tab order
+Introduction, Data Paths, Table Information, Data Flow Diagram, Delivery Checklist, **Impact** (new), Execution Steps, **Infosec**, **Test Results** (Infosec now before Test Results, as in the template).
+
+### 3.3 Field changes
+
+**Add**
+| Key | Tab | Field | Type |
 |---|---|---|---|
-| `tbl-retention-gt1y` | "Retention over 1 year?" | approval mail if retention is more than 7 days | Relabel; the threshold lives in one constant. Keep the key so the Privacy checklist keeps working |
-| `intro-scripts` columns | Script Name, Type, Status, Approver | File Name, Description, Size, Attachment, CI/CD Path | New columns |
-| job name | optional in the checklist | **Job name compulsory**, pipeline name optional | Add the two as table columns with a required check on job name |
-| Kafka and ES blocks | always shown | only when a topic or index is created | Show behind a "created in this release?" toggle |
-| Tab order | Intro, Data Paths, Table Info, DFD, Delivery Checklist, Execution, Test Results, Infosec | Intro, Delivery (paths, tables, ARB, DFD, users), Impact, Business impact, Pre-execution, Execution, Sanity, Rollback, Migration, InfoSec, Test | Re-order and add the Impact and Business-impact tabs |
-| `tbl-arb` | one free-text box | structured | Replaced by the `arb-*` fields above; the old key is kept readable for old RRs |
+| `intro-cluster-ingestion` | Introduction | Ingestion cluster | choice: Small / Medium / Large |
+| `intro-cluster-kpi` | Introduction | KPI compute | short text (for example Serverless) |
+| `intro-job-name` | Introduction | Job name (compulsory) | short text |
+| `intro-pipeline-name` | Introduction | Pipeline name (optional) | short text |
+| `tbl-pii-tag` | Table Information | Databricks tag applied for PII / SPI columns | choice: Yes / No / NA |
+| `tbl-pii-verified-by` | Table Information | Verified by | short text |
+| `arb-cluster-type` | Table Information | ARB cluster type | choice: Small / Medium / Large / Serverless |
+| `arb-attendees`, `arb-approved-by` | Table Information | ARB attendees, approved by | short text |
+| `arb-mail` | Table Information | ARB approval mail | upload |
+| `impact-mail` | Impact | Mail to Databricks stakeholders | upload |
+| `impact-is-jdap` | Impact | Is this change JDAP? | choice: Yes / No |
+| `impact-jdap-team`, `impact-jdap-sop` | Impact | Team required, SOP | text, upload (only when JDAP) |
+| `sys-impact-outside` | Impact | Business impact outside Databricks | text |
+| `sys-impact-iso` | Impact | ISO systems impacted (NovelVox, MyJio, Chatbot, IVR, Enterprise) | text |
+| `sys-downtime` | Impact | Downtime window required | short text |
+| `migration-script` | Execution Steps | Data migration script (for example Distcp) | upload |
+| `test-screenshot-connectivity` | Test Results | Connectivity screenshot with TOPs Databricks Prod | upload |
+| `test-screenshot-kafka` | Test Results | Kafka connectivity with source (if Kafka) | upload |
 
-### Hide (not in this template)
-`exec-ranger` (Ranger Policies), `dlv-recon` (Reconciliation Control Logs), `test-screenshot-tuning` (Dr. Elephant), `test-screenshot-airflow`. Hidden only; stored values stay.
+ARB number, date and status are shown from the ARB registry (derived, not typed).
 
-## 4. Order of work
+**Replace (new key, old key left in the database)**
+| Old key | New key | Why |
+|---|---|---|
+| `intro-scripts` | `intro-files` | Columns become File Name, Description, Size, Attachment, CI/CD Path |
+| `test-stats` | `test-dev-stats` | Columns become Table Name, Avg data size per day, Avg record count per day, Avg files per day, Avg size per file |
+| `tbl-arb` (free text) | the `arb-*` fields above | Shown read-only on old RRs that have a value |
 
-1. **Registry and forms** (`RRDocumentPage.tsx`): add the new fields, relabel, hide the removed ones, re-order the tabs. One constant for the retention threshold.
-2. **Completeness rules:** extend the registry so the "what is missing" list and the submit footer use the new required fields, including the conditional ones (PII verified-by, JDAP team and SOP, retention mail).
-3. **Privacy checklist:** keep `tbl-retention-gt1y`; add "PII tag applied and verified by" as a row.
-4. **Reviewer mode:** the new fields get flag buttons like the existing ones.
-5. **Tests:** unit tests for the registry (required, conditional, hidden fields), and extend the live run (`e2e-live`) with a save that includes the new fields. No schema migration is needed.
-6. **Deploy once** and walk through as author, RR Team, Privacy and TOPs.
+**Change (same key)**
+| Key | Change |
+|---|---|
+| `tbl-retention-gt1y` | Label and wording follow `RETENTION_APPROVAL_DAYS` ("Retention more than 7 days?"). The key stays, so the Privacy checklist and old data keep working |
+| `dlv-impact` | Moves from Delivery Checklist to the new Impact tab |
+| Kafka and ES blocks | Shown only after a "created in this release?" choice |
 
-## 5. Effect on the analytics
+**Hide (stored values stay)**
+`dlv-recon` (Reconciliation Control Logs), `exec-ranger` (Ranger Policies), `test-screenshot-tuning` (Dr. Elephant), `test-screenshot-airflow`.
 
-The new structured fields are what makes document-aware insights possible. They need a **document profile per RR** in Gold (`fact_rr_profile`):
+### 3.4 Required rules (decision D2)
+Required: `intro-cluster-ingestion`, `intro-job-name`, `tbl-pii-tag`, the ARB mail and the ARB manual fields, `impact-mail`, `impact-is-jdap`, the retention answer.
+Conditional: `tbl-pii-verified-by` when the tag is Yes; `impact-jdap-team` and `impact-jdap-sop` when JDAP is Yes; `retention-approval` when retention exceeds the threshold.
+Optional: pipeline name, KPI compute, outside impact, ISO systems, downtime, migration script, Kafka and connectivity screenshots.
 
-- cluster size, number of source and final tables, Kafka or ES created (yes or no), PII tag applied, retention over 7 days, ARB present and its lag, downtime required, JDAP flag, attachments present;
-- a **completeness score at submission** (share of required fields filled);
-- a **send-back reason** tied to the template section at fault.
+### 3.5 Steps
+1. `docConfig.ts`: constants (retention threshold and wording, choice lists).
+2. `RRDocumentPage.tsx`: a small choice-button component (reused for Yes/No and cluster sizes) and a short-text input; then the field changes in 3.3, the new Impact tab, the new tab order, and the validation list including the conditional rules.
+3. `PrivacyChecklist.tsx` and `RRDocumentFullPage.tsx`: retention wording from the constant, plus a row "Databricks PII tag: applied, verified by X" that also flags a PII-flagged dictionary with the tag set to No.
+4. Reviewer mode: flag buttons on every new field (this is what feeds Phase B).
+5. Tests: unit tests for the required and conditional rules, the hidden fields, and the retention constant; extend the live run (`e2e-live`) with a save that includes the new fields; confirm the existing masking run still passes 14 of 14.
+6. Checks: `tsc`, frontend tests, server tests, live run.
+7. Manual walk-through on the local app as author, RR Team, Privacy and TOPs.
+8. Merge to `main`, watch CI, then check the live app.
 
-The send-back reason is not captured by the portal today. It would need one new field when a reviewer sends an RR back (a section picker plus a comment). Without it, "why work comes back" stays unanswerable.
+**Rollback:** revert the merge commit. No data or schema changed, so nothing else is needed.
 
-## 6. Mock RRs follow the same fields
+## 4. Phase B: use the send-back reasons in the analytics
+The portal already stores flagged fields and comments per send-back (section 1). Work needed, none of it in the portal:
+1. Silver view that reads `rr_stage_transitions.detail` (JSON of `field key → comment`).
+2. A mapping from field key to template section (for example `tbl-dict` to Table Information).
+3. Gold table `fact_send_back_field`: RR, stage, field key, section, comment length (comment text stays out of Gold).
+4. A send-back with no flagged field is counted as "no field given".
 
-Extend `analytics/seed.py` so each generated RR carries a profile with these same fields, plus a section-level send-back reason, so the dashboard and the mock data describe the same aspects. All rates and mixes are **assumptions** until the in-charge gives real values. Planned links (assumed, to be replaced by real ones):
+## 5. Phase C: mock RRs and dashboard follow the same fields
+1. `analytics/seed.py`: give each generated RR a document profile (cluster size, table and topic counts, PII tag, retention over 7 days, ARB present and its lag, downtime, JDAP, completeness at submission) and, for each send-back, flagged fields from the template sections. All rates are **assumptions**.
+2. Gold `fact_rr_profile` plus the Phase B table.
+3. Dashboard: Quality gets "send-backs by template section"; Overview and Teams get approval time against complexity and Privacy wait against PII count.
+4. Rebuild order: seed, Silver, Gold, dashboard push, check numbers against the generator.
 
-- more tables, a Kafka topic or a downtime window means longer approval;
-- more PII columns means longer Privacy wait;
-- low completeness means a higher send-back chance.
+## 6. Phase D: Minor RR and Bug Fix
+Same template comparison for their forms, after Phase A is in use.
 
-## 7. Risks
+## 7. Order and stop points
+A (stop, review) then B and C (stop, review) then D. Rough effort, an estimate only: A about half a day, B about two hours, C about half a day.
 
-- Renaming a field's meaning without renaming its key can confuse old RRs (retention is the one case; handled by keeping the key).
-- Making many new fields required raises the send-back rate in real use. Start with the required set above and review after use.
-- Minor RR and Bug Fix will differ from Normal RR until the follow-up pass.
+## 8. Risks
+- Many new required fields raise the real send-back rate. Start with the 3.4 list and review it after real use.
+- Changing a table's columns under the same key would silently drop old values. Prevented by the new-key rule.
+- A push to `main` deploys to production. Prevented by working on a branch.
+- The template is Normal-RR-shaped; Minor and Bug Fix differ until Phase D.
+- Mock rates are assumptions; the dashboard should keep its "Demo data" label until real data replaces them.
