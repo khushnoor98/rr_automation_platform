@@ -135,3 +135,19 @@ describe("withoutServerKeys", () => {
     expect(withoutServerKeys<{ title: string; form_data?: Record<string, unknown> }>({ title: "t" })).toEqual({ title: "t" });
   });
 });
+
+describe("Task Manager adapters", () => {
+  it("labels the server's rr_type slug instead of reading a missing `type`", async () => {
+    const { rrTypeLabel } = await import("../hooks/useRRs");
+    expect(rrTypeLabel({ rr_type: "normal" })).toBe("Normal RR");
+    expect(rrTypeLabel({ rr_type: "bug-fix" })).toBe("Bug Fix");
+    expect(rrTypeLabel({ type: "Standard RR" })).toBe("Standard RR");
+  });
+  it("lifecycle status ignores RR Team assignment", async () => {
+    const { toLifecycleStatus, toDisplayStatus } = await import("../hooks/useRRs");
+    expect(toDisplayStatus("in_progress", "")).toBe("Unassigned");
+    expect(toLifecycleStatus("in_progress")).toBe("In Progress");
+    expect(toLifecycleStatus("draft")).toBe("Pending");
+    expect(toLifecycleStatus("completed")).toBe("Completed");
+  });
+});

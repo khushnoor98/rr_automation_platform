@@ -63,11 +63,18 @@ documentContext.get("/:id/document-context", async (c) => {
   const useCase = (await query<{ use_case_number: string; title: string }>(
     `SELECT l.use_case_number, u.title FROM rr_use_case_link l JOIN use_cases u ON u.use_case_number = l.use_case_number WHERE l.rr_id = ?`, [id]
   ))[0] ?? null;
-  const arb = rr.arb_number
-    ? (await query<{ arb_number: string; name: string; status: string | null; schedule_date: string | null }>(
-        "SELECT arb_number, name, status, schedule_date FROM arbs WHERE arb_number = ?", [rr.arb_number]
+  const arbRow = rr.arb_number
+    ? (await query<{ arb_number: string; name: string; status: string | null; schedule_date: string | null; data: Record<string, unknown> | null }>(
+        "SELECT arb_number, name, status, schedule_date, data FROM arbs WHERE arb_number = ?", [rr.arb_number]
       ))[0] ?? null
     : null;
+  // attendees / host / lead live in the ARB's stored form data (ARBNumberPage); read-only here
+  const arb = arbRow && {
+    arb_number: arbRow.arb_number, name: arbRow.name, status: arbRow.status, schedule_date: arbRow.schedule_date,
+    attendees: Array.isArray(arbRow.data?.attendees) ? (arbRow.data.attendees as unknown[]).map(String) : [],
+    host: typeof arbRow.data?.host === "string" ? arbRow.data.host : null,
+    dev_lead: typeof arbRow.data?.devLead === "string" ? arbRow.data.devLead : null,
+  };
 
   return c.json({
     sources,

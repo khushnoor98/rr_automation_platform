@@ -1,6 +1,7 @@
 import { font, fontSemi } from "../../styles/tokens";
 import { parseTableRows, tableHasData } from "./tableData";
 import { scanPii } from "../../../lib/piiScan";
+import { RETENTION_YES_TEXT, RETENTION_NO_TEXT } from "./docConfig";
 
 // The Privacy gate (process step 9) "confirms no PII exposure". This panel shows, from what the
 // author has actually saved, the things that decide it: the automated PII scan, the Infosec approval
@@ -20,7 +21,7 @@ function StatusRow({ ok, label, detail }: { ok: boolean | null; label: string; d
 }
 
 export function PrivacyChecklist({
-  mode, dictionary, samples, maskingReport, attached, retentionAnswer, showRetention = false,
+  mode, dictionary, samples, maskingReport, attached, retentionAnswer, showRetention = false, piiTag, piiVerifiedBy,
 }: {
   mode: "privacy" | "reviewer" | "author";
   dictionary?: string;      // saved JSON of the Data Dictionary table (Normal RR only)
@@ -29,6 +30,8 @@ export function PrivacyChecklist({
   attached: string[];       // field keys that have a stored file
   retentionAnswer?: string; // "Yes" | "No" | undefined  (Normal RR only)
   showRetention?: boolean;
+  piiTag?: string;          // "Yes" | "No" | "NA" | undefined: Databricks PII tag applied (Normal RR only)
+  piiVerifiedBy?: string;   // who verified the tag
 }) {
   const dict = parseTableRows(dictionary, ["Column", "Data Type", "Nullable", "Description", "PII Flag"]) ?? [];
   const piiColumns = dict.filter((r) => /^(y|yes|true|1)$/i.test(r["PII Flag"].trim())).length;
@@ -68,8 +71,20 @@ export function PrivacyChecklist({
             ok={retentionAnswer === "Yes" ? retentionMail : retentionAnswer === "No" ? true : null}
             label="Retention"
             detail={
-              retentionAnswer === "Yes" ? (retentionMail ? "over 1 year, approval mail attached" : "over 1 year, approval mail missing")
-              : retentionAnswer === "No" ? "1 year or less"
+              retentionAnswer === "Yes" ? (retentionMail ? `${RETENTION_YES_TEXT}, approval mail attached` : `${RETENTION_YES_TEXT}, approval mail missing`)
+              : retentionAnswer === "No" ? RETENTION_NO_TEXT
+              : "not answered (Table Information tab)"
+            }
+          />
+        )}
+        {piiTag !== undefined && (
+          <StatusRow
+            ok={piiTag === "Yes" ? !!piiVerifiedBy?.trim() : piiTag === "No" ? (piiColumns === 0 ? true : false) : null}
+            label="Databricks PII tag"
+            detail={
+              piiTag === "Yes" ? (piiVerifiedBy?.trim() ? `applied, verified by ${piiVerifiedBy.trim()}` : "applied, nobody named as verifier")
+              : piiTag === "No" ? (piiColumns === 0 ? "no PII columns, no tag needed" : `not applied, but ${piiColumns} PII-flagged column${piiColumns === 1 ? "" : "s"}`)
+              : piiTag === "NA" ? "marked not applicable"
               : "not answered (Table Information tab)"
             }
           />
