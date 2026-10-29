@@ -60,6 +60,17 @@ describe("required and conditional rules", () => {
   });
 });
 
+describe("ARB fields", () => {
+  it("types only cluster type and approval mail; the rest comes from the registry", () => {
+    const keys = getSectionValidationFields("table-information").map((f) => f.key);
+    expect(keys).toEqual(expect.arrayContaining(["arb-registry", "arb-cluster-type", "arb-mail"]));
+    expect(keys).not.toContain("arb-attendees");
+    expect(keys).not.toContain("arb-approved-by");
+    expect(status("table-information", "arb-cluster-type")).toBe("warning");
+    expect(status("table-information", "arb-mail")).toBe("warning");
+  });
+});
+
 describe("retention threshold", () => {
   it("is one constant that drives the wording", () => {
     expect(RETENTION_APPROVAL_DAYS).toBe(7);

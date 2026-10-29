@@ -8,7 +8,7 @@ Revised 2026-10-27. **Plan only; no application code has been changed for this p
 |---|---|---|
 | D1 | Retention approval threshold: 7 days (template) or 1 year (portal today) | **7 days**, one constant (`RETENTION_APPROVAL_DAYS`), changeable in one line |
 | D2 | Which fields become required (section 3.4) | The list in 3.4; review it, since every required field raises the send-back rate |
-| D3 | ARB: re-type the details, or take number, date and status from the ARB registry we already built | **Take them from the registry**; type only what the registry lacks (cluster type, attendees, approved by, mail) |
+| D3 | ARB: re-type the details, or take number, date and status from the ARB registry we already built | **Take them from the registry**: number, name, date, status, attendees, host (shown as approved by), development lead and the linked use case. Type only what the registry lacks: ARB cluster type and the approval mail |
 | D4 | Work on a branch and merge to `main` only when verified | **Yes.** A push to `main` runs the CI deploy to production |
 | D5 | Scope: Normal RR only now; Minor RR and Bug Fix later | **Normal RR only** |
 
@@ -33,7 +33,7 @@ Revised 2026-10-27. **Plan only; no application code has been changed for this p
 ## 3. Phase A: the RR Document (Normal RR)
 
 ### 3.1 Files
-`shared/docConfig.ts` (new), `pages/RRDocumentPage.tsx` (fields, tab list, validation list), `pages/RRDocumentFullPage.tsx` (privacy props), `shared/PrivacyChecklist.tsx`, `src/tests/` (new tests). No server or database change.
+`shared/docConfig.ts` (new), `pages/RRDocumentPage.tsx` (fields, tab list, validation list), `pages/RRDocumentFullPage.tsx` (privacy props), `shared/PrivacyChecklist.tsx`, `src/tests/` (new tests). No database change; one read-only server addition (see 3.3).
 
 ### 3.2 Tab order
 Introduction, Data Paths, Table Information, Data Flow Diagram, Delivery Checklist, **Impact** (new), Execution Steps, **Infosec**, **Test Results** (Infosec now before Test Results, as in the template).
@@ -50,7 +50,6 @@ Introduction, Data Paths, Table Information, Data Flow Diagram, Delivery Checkli
 | `tbl-pii-tag` | Table Information | Databricks tag applied for PII / SPI columns | choice: Yes / No / NA |
 | `tbl-pii-verified-by` | Table Information | Verified by | short text |
 | `arb-cluster-type` | Table Information | ARB cluster type | choice: Small / Medium / Large / Serverless |
-| `arb-attendees`, `arb-approved-by` | Table Information | ARB attendees, approved by | short text |
 | `arb-mail` | Table Information | ARB approval mail | upload |
 | `impact-mail` | Impact | Mail to Databricks stakeholders | upload |
 | `impact-is-jdap` | Impact | Is this change JDAP? | choice: Yes / No |
@@ -62,7 +61,7 @@ Introduction, Data Paths, Table Information, Data Flow Diagram, Delivery Checkli
 | `test-screenshot-connectivity` | Test Results | Connectivity screenshot with TOPs Databricks Prod | upload |
 | `test-screenshot-kafka` | Test Results | Kafka connectivity with source (if Kafka) | upload |
 
-ARB number, date and status are shown from the ARB registry (derived, not typed).
+ARB number, name, date, status, attendees, host (as approved by), development lead and the linked use case are shown from the ARB registry (derived, not typed). This needs one small read-only addition to `server/routes/documentContext.ts` (attendees, host and lead from the ARB's stored data); nothing is written and the schema is unchanged.
 
 **Replace (new key, old key left in the database)**
 | Old key | New key | Why |

@@ -278,11 +278,20 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           <Field label="ARB (from the ARB registry)" flagButton={flag("arb-registry")}>
             <DerivedField source="ARB registry" empty="No ARB is linked to this RR yet.">
               {ctx?.arb && (
-                <div className="flex items-center justify-between gap-3">
-                  <span className={`text-[13px] text-neutral-100 truncate ${font}`}>
-                    {ctx.arb.arb_number} · {ctx.arb.name}{ctx.arb.schedule_date ? ` · ${ctx.arb.schedule_date}` : ""}
-                  </span>
-                  <StatusChip status={ctx.arb.status ?? "Pending"} />
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`text-[13px] text-neutral-100 truncate ${font}`}>
+                      {ctx.arb.arb_number} · {ctx.arb.name}{ctx.arb.schedule_date ? ` · ${ctx.arb.schedule_date}` : ""}
+                    </span>
+                    <StatusChip status={ctx.arb.status ?? "Pending"} />
+                  </div>
+                  {ctx.use_case && <p className={`text-[12px] text-neutral-400 ${font}`}>Use case: {ctx.use_case.use_case_number} · {ctx.use_case.title}</p>}
+                  <p className={`text-[12px] text-neutral-400 ${font}`}>
+                    Approved by (host): {ctx.arb.host || "not set"}{ctx.arb.dev_lead ? ` · Development lead: ${ctx.arb.dev_lead}` : ""}
+                  </p>
+                  <p className={`text-[12px] text-neutral-400 ${font}`}>
+                    Attendees: {ctx.arb.attendees.length ? ctx.arb.attendees.join(", ") : "none recorded"}
+                  </p>
                 </div>
               )}
             </DerivedField>
@@ -294,12 +303,6 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
           )}
           <Field label="ARB cluster type" flagButton={flag("arb-cluster-type")}>
             <ChoiceButtons options={ARB_CLUSTER_TYPES} value={formData?.["arb-cluster-type"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("arb-cluster-type", v)} />
-          </Field>
-          <Field label="ARB attendees" flagButton={flag("arb-attendees")}>
-            <ShortInput placeholder="Names of the attendees" defaultValue={formData?.["arb-attendees"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("arb-attendees", v)} />
-          </Field>
-          <Field label="ARB approved by" flagButton={flag("arb-approved-by")}>
-            <ShortInput placeholder="Approver name" defaultValue={formData?.["arb-approved-by"]} readOnly={reviewerMode} onChange={(v) => onFormChange?.("arb-approved-by", v)} />
           </Field>
           <Field label="ARB approval mail" flagButton={flag("arb-mail")}>
             <AttachmentField rrId={rrId} fieldKey="arb-mail" hint="The ARB approval mail · eml, msg, pdf, png, jpg" readOnly={reviewerMode} required />
@@ -502,8 +505,6 @@ function baseValidationFields(section: string): FieldToValidate[] {
         { key: "tbl-pii-verified-by", label: "Tag verified by", kind: "short", required: false },
         { key: "arb-registry", label: "ARB (from the ARB registry)", kind: "short" },
         { key: "arb-cluster-type", label: "ARB cluster type", kind: "short" },
-        { key: "arb-attendees", label: "ARB attendees", kind: "short" },
-        { key: "arb-approved-by", label: "ARB approved by", kind: "short" },
         { key: "arb-mail", label: "ARB approval mail", kind: "upload" },
       ];
 

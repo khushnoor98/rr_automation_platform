@@ -18,7 +18,7 @@ export interface DocumentContext {
   business: { total: number; approved: number };
   parent: { rr_display_id: string | null; business_use_case: string | null };
   use_case: { use_case_number: string; title: string } | null;
-  arb: { arb_number: string; name: string; status: string | null; schedule_date: string | null } | null;
+  arb: { arb_number: string; name: string; status: string | null; schedule_date: string | null; attendees: string[]; host: string | null; dev_lead: string | null } | null;
 }
 
 export function useDocumentContext(rrId?: string) {
