@@ -92,6 +92,9 @@ jobs:
           cache: npm
           cache-dependency-path: internship-UI-main/package-lock.json
       - run: npm ci
+      # The API bundle (server/dist/bundle.mjs) is built from server/, which has its own dependencies.
+      - run: npm ci
+        working-directory: internship-UI-main/server
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
