@@ -192,6 +192,8 @@ databricks bundle run rr_portal --profile <profile>
 databricks bundle run rr_agent  --profile <profile>
 ```
 
+**CI deploy token expires.** The `DATABRICKS_TOKEN` repository secret is a personal access token created 2026-11-02 with a 31-day lifetime, so **it expires about 2026-12-03** and every deploy fails after that with `Invalid access token (403)` on "databricks bundle deploy". To rotate it: Databricks, User settings, Developer, Access tokens, Generate new token (name it `github-ci-deploy`, leave the scope unrestricted); then GitHub, Settings, Secrets and variables, Actions, update `DATABRICKS_TOKEN` (check Environments, production too), and re-run the failed deploy job. A service principal with OAuth credentials would remove this chore (see `docs/HANDOVER.md`).
+
 Secrets (JWT key, database password, agent database URL) live in the Databricks secret scope `rr-portal` and are wired in by `databricks.yml`. The apps authenticate to Databricks with their own service principals (OAuth M2M); no long-lived token is configured on `rr-agent`.
 
 ## 7. Analytics pipeline

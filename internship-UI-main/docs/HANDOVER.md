@@ -23,6 +23,7 @@ Written 2026-11-02 at the end of the internship. Read the root `README.md` first
 | **Per-user identity and SSO** | Blocked on a Free Edition workspace. Needs a paid workspace; do not plan it as ordinary engineering work. See `docs/AI_PLATFORM_MIGRATION.md`. |
 | **Draft UX** | An open AI draft loses its screen state when toggling Chat and Side by side. Concurrent edits to one field: last Apply wins. |
 | **Demo data** | The dashboards show generated demo RRs (`is_seed`), not real ones. To show real RRs, remove the `f.is_seed` filters in `analytics/build_dashboard.py`. About 20 empty "Untitled RR" drafts may remain from testing; delete them with "Delete RR". |
+| **CI deploy token** | `DATABRICKS_TOKEN` (GitHub Actions secret) is a personal access token that **expires about 2026-12-03**; deploys then fail with 403. Rotation steps are in the root README, "Deploy". Longer term, replace it with a service principal using OAuth M2M so there is no expiring personal credential. |
 | **Hygiene** | Three default dashboard/warehouse ids and the workspace host are hard-coded for the original workspace (`app.yml`, `databricks.yml`, `analytics/dbsql.py`, `server/routes/analytics.ts`). Change them if you move workspaces. Demo credentials are shown on the login screen. |
 
 ## Suggested order of work
