@@ -16,7 +16,8 @@
 | [DATABRICKS_NATIVE_BLUEPRINT.md](DATABRICKS_NATIVE_BLUEPRINT.md) | Security audit delta and target architecture. |
 | [SCALING_AUDIT.md](SCALING_AUDIT.md) | Scaling and efficiency findings. |
 | [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | A 25-minute live demo script. |
+| [pdf/](pdf/) | Shareable PDFs of the learnings document and the solution design. |
 | [diagrams/](diagrams/) | PlantUML and Mermaid sources with rendered PNGs (UML, sequence, ERD, data flow, CI/CD). |
 | [images/](images/) | Screenshots of the app. |
-| [latex/](latex/) | LaTeX sources and PDFs of the older solution document and agentic-AI notes. |
-| [archive/](archive/) | Finished plans, audits, presentation notes and session logs. Historical. |
+| [latex/](latex/) | LaTeX source and PDF of the older agentic-AI notes. |
+| [archive/](archive/) | Finished plans, audits, presentation notes, session logs and solution design v1 (outdated). Historical. |
