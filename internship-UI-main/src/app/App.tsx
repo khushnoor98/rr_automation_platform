@@ -19,6 +19,7 @@ import { RRDocumentFullPage } from "./components/pages/RRDocumentFullPage";
 import { MinorRRPage } from "./components/pages/MinorRRPage";
 import { RRManagementPage } from "./components/pages/RRManagementPage";
 import { ReleasePipelinePage } from "./components/pages/ReleasePipelinePage";
+import { AnalyticsPage } from "./components/pages/AnalyticsPage";
 import { RRTeamManagerPage } from "./components/pages/RRTeamManagerPage";
 import { RRTeamPage } from "./components/pages/RRTeamPage";
 import { RRDevTeamPage } from "./components/pages/RRDevTeamPage";
@@ -37,6 +38,11 @@ import { UseCaseNumberPage } from "./components/pages/UseCaseNumberPage";
 import { RangerPolicyApprovalPage } from "./components/pages/RangerPolicyApprovalPage";
 import { SuperAdminPage } from "./components/pages/SuperAdminPage";
 import { DeploymentsPage } from "./components/pages/DeploymentsPage";
+import { apiFetch } from "../lib/api";
+import { isRRFormField } from "./components/pages/RevisionTypes";
+import { setPendingFocus } from "./components/shared/revisionFocus";
+import type { Notif } from "../hooks/useNotifications";
+import type { ServerRR } from "../hooks/useRRs";
 import { NotificationsPage } from "./components/pages/NotificationsPage";
 import { useNotifications } from "../hooks/useNotifications";
 import { RRAgentPage } from "./components/pages/RRAgentPage";
@@ -73,6 +79,7 @@ function PageContent({
   onNewRR,
   onAgentNewRR,
   onOpenThread,
+  onOpenNotification,
 }: {
   activePage: PageKey | "";
   role: UserRole;
@@ -87,6 +94,7 @@ function PageContent({
   // clearing openRRId and bouncing to the dashboard (which hid the chat entirely).
   onAgentNewRR: () => void;
   onOpenThread: (id: string) => void;
+  onOpenNotification: (n: Notif) => void;
 }) {
   // Empty string means no page selected yet — show placeholder.
   if (!activePage) {
@@ -177,8 +185,11 @@ function PageContent({
     case "deployments":
       return <DeploymentsPage />;
 
+    case "analytics":
+      return <AnalyticsPage />;
+
     case "notifications":
-      return <NotificationsPage />;
+      return <NotificationsPage onOpen={onOpenNotification} />;
 
     case "rr-agent":
       return <RRAgentPage rrId={openRRId} onChooseRR={onChooseRR} onNewRR={onAgentNewRR} onOpenThread={onOpenThread} />;
@@ -284,6 +295,29 @@ export default function App() {
     setActivePage(isManagerOrReviewer ? "rr-team-dashboard" : "");
   };
 
+  // A notification about an RR opens that RR. When it is a send-back, it lands on the first flagged
+  // field of the page that holds it, so the developer can change it right away.
+  const handleOpenNotification = async (n: Notif) => {
+    if (!n.rr_id) return;
+    const rrId = n.rr_id;
+    if (role !== "developer" && role !== "pdm") { handleOpenRR(rrId); return; }
+    setOpenRRId(rrId);
+    setNewRRMode(false);
+    setActiveSection("tasks");
+    // a chat message: open the RR on its form, where the chat is already showing beside it
+    if (n.type === "message") { setActivePage("rr-form"); return; }
+    try {
+      const rr = await apiFetch<ServerRR>(`/rrs/${rrId}`);
+      const key = Object.keys(rr.stages.find((s) => s.status === "revise")?.flags ?? {})[0];
+      if (!key) { setActivePage(""); return; }
+      setPendingFocus(rrId, key);
+      const docPage = rr.rr_type === "minor" ? "minor-rr" : rr.rr_type === "bug-fix" ? "bug-fix-rr" : "rr-document-full";
+      setActivePage(isRRFormField(key) ? "rr-form" : docPage);
+    } catch {
+      setActivePage("");
+    }
+  };
+
   // "Start a new RR" from the RR Assistant's empty state. The dashboard's onNewRR
   // clears openRRId and resets activePage to "", which renders RRDashboardPage and
   // leaves the assistant unreachable — the one entry point built for drafting a new
@@ -292,7 +326,12 @@ export default function App() {
   const createRR = useCreateRR();
   const handleAgentNewRR = async () => {
     try {
-      const rr = await createRR.mutateAsync({ title: "Untitled RR", type: "Standard RR" });
+      // Reuse the user's own blank draft instead of piling up a new "Untitled RR" on every click.
+      const mine = await apiFetch<ServerRR[]>("/rrs");
+      const blank = mine.find((r) => r.title === "Untitled RR" && !r.display_id && r.status === "draft" && r.created_by === authUser?.userId
+        && !r.area_path && !r.iteration && !r.deployment_type && !r.eta && !r.use_case_number && !r.arb_number
+        && !r.use_cases?.length && !Object.keys(r.form_data ?? {}).length);
+      const rr = blank ?? await createRR.mutateAsync({ title: "Untitled RR", type: "Standard RR" });
       setNewRRMode(false);
       setOpenRRId(rr.id);
       setActiveSection("tasks");
@@ -348,6 +387,7 @@ export default function App() {
           else setActivePage("");
         }}
         role={role}
+        onSignOut={logout}
         onRoleChange={async (newRole) => {
           // Demo role switching must actually re-authenticate — the backend now
           // enforces roles from the JWT, not just from this local state.
@@ -404,6 +444,7 @@ export default function App() {
                 onNewRR={() => { setNewRRMode(true); setOpenRRId(undefined); setActiveSection("tasks"); setActivePage(""); }}
                 onAgentNewRR={handleAgentNewRR}
                 onOpenThread={setOpenRRId}
+                onOpenNotification={handleOpenNotification}
               />
             )}
           </main>

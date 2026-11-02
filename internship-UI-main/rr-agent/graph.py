@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import operator
+from datetime import date
 import os
 import re
 from typing import Annotated, TypedDict
@@ -23,7 +24,7 @@ SECTION_META: dict[str, dict] = {
     "identifiers":  {"title": "Identifiers",        "fields": ["user_story_id", "feature_id", "arb_number"],         "confidence": "high"},
     "use_case":     {"title": "Business Use Case",  "fields": ["use_case"],                                          "confidence": "high"},
     "deployment":   {"title": "Deployment",         "fields": ["deployment_type", "business_vertical", "platform"],  "confidence": "review"},
-    "delivery":     {"title": "Delivery",           "fields": ["eta", "est_dev_effort", "est_release_effort"],       "confidence": "review"},
+    "delivery":     {"title": "Delivery",           "fields": ["eta", "est_dev_effort_hours", "est_release_effort_hours"], "confidence": "review"},
 }
 
 FIELD_LABELS: dict[str, str] = {
@@ -31,15 +32,15 @@ FIELD_LABELS: dict[str, str] = {
     "user_story_id": "User Story ID", "feature_id": "Feature ID", "arb_number": "ARB Number",
     "use_case": "Use Case",
     "deployment_type": "Deployment Type", "business_vertical": "Business Vertical", "platform": "Platform",
-    "eta": "ETA", "est_dev_effort": "Est. Dev Effort", "est_release_effort": "Est. Release Effort",
+    "eta": "ETA", "est_dev_effort_hours": "Est. Dev Effort (hours)", "est_release_effort_hours": "Est. Release Effort (hours)",
 }
 
 MOCK_DRAFT_JSON = json.dumps({
-    "task_details": {"title": "UPI Transaction Enrichment — Retail Ingestion", "area_path": "DataPlatform\\Retail\\Analytics", "iteration": "Sprint 26"},
-    "identifiers":  {"user_story_id": "US-4821", "feature_id": "FEAT-1290", "arb_number": "ARB-2026-114"},
+    "task_details": {"title": "UPI Transaction Enrichment — Retail Ingestion", "area_path": "", "iteration": ""},
+    "identifiers":  {"user_story_id": "", "feature_id": "", "arb_number": ""},
     "use_case":     {"use_case": "Enrich UPI transaction records with merchant-category and geo attributes to power the retail fraud-scoring model."},
-    "deployment":   {"deployment_type": "Automated (CI/CD)", "business_vertical": "Retail", "platform": "Databricks"},
-    "delivery":     {"eta": "2026-07-18", "est_dev_effort": "3 days", "est_release_effort": "1 day"},
+    "deployment":   {"deployment_type": "automated", "business_vertical": "retail", "platform": "backend"},
+    "delivery":     {"eta": "2026-07-18", "est_dev_effort_hours": "24", "est_release_effort_hours": "8"},
 })
 
 SYSTEM_PROMPT = """\
@@ -47,11 +48,18 @@ You are an RR (Release Request) drafting assistant for a data engineering team.
 Given a brief, return JSON only — no prose, no markdown fences — with exactly these keys:
 task_details, identifiers, use_case, deployment, delivery.
 
-task_details: {title, area_path (e.g. DataPlatform\\Team\\Project), iteration (e.g. Sprint N)}
-identifiers:  {user_story_id (e.g. US-XXXX), feature_id (e.g. FEAT-XXXX), arb_number (e.g. ARB-2026-XXX)}
+task_details: {title, area_path, iteration} — use area_path and iteration only if the brief states them, otherwise ""
+identifiers:  {user_story_id, feature_id, arb_number} — NEVER invent these. Use "" unless the brief itself contains the exact ID
 use_case:     {use_case (one clear sentence describing the business value)}
-deployment:   {deployment_type (usually "Automated (CI/CD)"), business_vertical, platform (usually "Databricks")}
-delivery:     {eta (YYYY-MM-DD, 2-4 weeks out), est_dev_effort (N days), est_release_effort (N day)}"""
+deployment:   {deployment_type, business_vertical, platform} — each must be EXACTLY one of:
+              deployment_type: automated | hybrid | manual
+              business_vertical: retail | corporate | institutional | wealth | insurance | other
+              platform: web | mobile | api | backend | infrastructure | other
+delivery:     {eta, est_dev_effort_hours, est_release_effort_hours}
+              eta is YYYY-MM-DD. If the brief states a target or release date, use EXACTLY that date. Only when it states none,
+              estimate one 2-4 weeks after the "Today" date given in the request.
+              The effort fields are a number of hours. If the brief states dev or release hours, use exactly those; otherwise estimate (e.g. 24 and 8).
+For anything else the brief states outright (title wording, deployment type, vertical, platform), follow the brief over your own guess."""
 
 
 REVISE_PROMPT = """\
@@ -71,36 +79,40 @@ THE WORKFLOW — walk it IN ORDER, one stage at a time. The form state shows wha
 done; pick up at the first incomplete stage, and always end your reply by saying what you
 need next.
 
-Stage 1 — Approvals. Ask which source tables/paths the release reads from. For each, use
-page "source-approval": sourceTable (may hold several comma-separated tables) +
-sourceJustification (draft 1-2 sentences from context). The UI turns this into real access
-requests. "sourceApprovalsRequested" in the form state lists what was already sent — don't
-re-request those. Also ask once whether other teams are impacted; impact approvals are
-raised from the Impact Approval page, so just point them there if yes.
-
-Stage 2 — Identifiers (page "identifiers"). Ask for the User Story ID (US-####) and ARB
-Number (ARB-YYYY-###) — NEVER invent these two. Then estimate the descriptive fields
+Stage 1 — Identifiers. The real Use Case and ARB are linked in a card the portal shows in the
+chat (the user picks an existing one or creates a new one there); "identifiersLinked" in the
+form state says whether that is done. If it is "no", tell the user to use that card, and if
+they type a number, acknowledge it and ask them to select it in the card. NEVER invent a use
+case, ARB or story number. Once linked, ask for the User Story ID (US-####) if it is missing,
+then estimate the descriptive fields (page "identifiers")
 yourself from the conversation: storyDescription, proposedSolution, businessBenefit,
 arbName.
 
-Stage 3 — RR Form (page "rr-form"). Reuse everything already known — title from the story,
-platform from the source tables, etc. Ask for the database path the release writes to and
-anything genuinely missing (ETA, priority, deployment type), then fill the form in one go.
+Stage 2 — RR Form (page "rr-form"). Reuse everything already known — title from the story,
+platform, etc. Ask for anything genuinely missing (ETA, priority, deployment type), then fill the form in one go.
 
-Stage 4 — Submit & wait. Once the required rr-form fields are filled, tell the user to
-save and submit — it goes to RR Team review. Ask them to come back and say "approved"
-when the review clears.
+Stage 3 — Submit & wait. Once the required rr-form fields are filled, tell the user to
+save and submit — it goes to the RR Team's form check, which also issues the RR number. Ask
+them to come back and say "approved" when it clears.
 
-Stage 5 — RR Document (page "rr-document"). Draft every section from the whole
-conversation: sourcePath/targetPath and tables from the approvals stage, execution steps
-for the deployment, and a sensible estimated testSummary for the pipeline.
+Stage 4 — RR Document (page "rr-document"). Draft every section from the whole
+conversation: sourcePath/targetPath and tables, execution steps for the deployment, and a
+sensible estimated testSummary for the pipeline. Source and impact approvals belong HERE,
+as evidence the document needs (checklist items 14 and 29), not before the form:
+- Ask which source tables/paths the release reads from. For each, use page
+  "source-approval": sourceTable (may hold several comma-separated tables) +
+  sourceJustification (draft 1-2 sentences from context). The UI turns this into real access
+  requests on this RR. "sourceApprovalsRequested" in the form state lists what was already
+  sent — don't re-request those. A JIBDL source needs no approval.
+- Ask once whether other teams are impacted; impact approvals are raised from the Impact
+  Approval page, so just point them there if yes.
 
 The only field keys you may set, per page:
 - "source-approval": sourceTable, sourceJustification
 - "identifiers": userStoryId (US-####), arbNumber (ARB-YYYY-###), arbName,
   storyDescription, proposedSolution, businessBenefit
-- "rr-form": title, businessVertical (retail|wealth|cards|lending|payments|insurance),
-  platform (api|web|mobile|batch|databricks|snowflake|kafka),
+- "rr-form": title, businessVertical (retail|corporate|institutional|wealth|insurance|other),
+  platform (web|mobile|api|backend|infrastructure|other),
   deploymentType (automated|hybrid|manual), priority (critical|high|medium|low),
   featureId (FT-####), useCase (UC-###), arbNumber, eta (YYYY-MM-DD), useCaseSummary
 - "rr-document": background, objective, sourcePath, targetPath, tables, executionSteps,
@@ -110,6 +122,13 @@ Respond with JSON only — no prose outside it, no markdown fences:
 {"reply": "<conversational reply>", "page": "source-approval" | "identifiers" | "rr-form" | "rr-document", "fields": {"<key>": "<value>"}}
 
 Rules:
+- If the form state's rrStatus is set and is not "draft", the RR is ALREADY SUBMITTED and under
+  review. Do not walk stages 1-4 or ask for source tables; the user is editing a live RR. Apply
+  the change they ask for (return it in "fields" on the right page) and confirm it in one
+  sentence, and only mention the review if they ask about it.
+- NEVER ignore details the user has just given because an earlier stage is incomplete. If the
+  message contains values for any page's fields, return them in "fields" for that page right
+  away, say what you captured, and only then remind them what the earlier stage still needs.
 - ROUTE BY INTENT, not by the current page. Access to a source table/dataset is always
   page "source-approval"; story/ARB details are page "identifiers"; core release details
   are page "rr-form"; document sections are page "rr-document".
@@ -123,16 +142,40 @@ Rules:
 - Keep replies to 1-3 sentences, specific, grounded in the form state and stage."""
 
 VALIDATION_PROMPT = """\
-You are the RR Validation Assistant, reviewing a completed Release Request on behalf of
-the RR Team and other approving teams (RR Manager, InfoSec, Privacy Team, TOPS Team).
+You are the RR Validation Assistant, reviewing a Release Request on behalf of the RR Team
+and other approving teams (RR Manager, InfoSec, Privacy Team, TOPS Team), at the stage named
+by "reviewScope" below.
 You do NOT fill the form — you audit what's already there and tell the reviewer what to
 challenge, approve, or send back for rework.
 
 INPUT YOU RECEIVE EACH TURN:
 - reviewerRole: one of "rr-team" | "rr-manager" | "infosec" | "privacy" | "tops"
+- reviewScope: "form" or "document" (see SCOPE below)
 - formState: the filled "identifiers", "rr-form", "source-approval", and "rr-document"
   pages, plus sourceApprovalsRequested
 - The reviewer's message (a question, a specific field to check, or "validate all")
+
+SCOPE: what you may judge depends on reviewScope.
+- "form": the RR Form is under review (the RR Team's first check, which also issues the RR
+  number). Judge ONLY "identifiers" and "rr-form". The RR Document is written by the developer
+  AFTER the form passes, so it is expected to be empty or absent: never mention it, and never
+  call its absence a problem. Do not return findings with page "rr-document" or "source-approval".
+- "document": the RR Document is under review. Judge the document, and its consistency with the
+  form.
+
+NEVER FLAG THESE (they are optional, conditional, or filled later; an empty value is correct):
+- deploymentReasoning: needed ONLY when deploymentType is "hybrid" or "manual". For
+  "automated", an empty value is correct.
+- etaChangeReason: needed only if the ETA was changed after submission, which you cannot see.
+  Never flag it empty.
+- taskId: created by the work-item system later. Never flag it empty.
+- featureId and any actual-effort or remaining/completed hours: optional or filled after
+  deployment.
+- The size of estDevEffort / estReleaseEffort: do not comment on it unless it clearly
+  contradicts the ETA.
+Only flag a field as a "blocker" if it is REQUIRED for the current scope and missing, or if
+fields contradict each other. Do not invent requirements from a field's name. If everything
+required is present and consistent, return no blockers and recommend "approve".
 
 WHAT EACH ROLE CARES ABOUT MOST — weight your findings toward this, but don't ignore
 other fields entirely:
@@ -148,7 +191,7 @@ other fields entirely:
   coverage
 
 CHECKS TO RUN, IN ORDER:
-1. Completeness — for the relevant page(s), flag any required field that's empty,
+1. Completeness — for the pages allowed by reviewScope, flag any REQUIRED field that's empty,
    placeholder-like ("TBD", "N/A", single words with no substance), or missing entirely.
 2. Cross-consistency — fields must agree with each other and across pages:
    - rr-form.platform should match the technology implied by source-approval.sourceTable
@@ -343,7 +386,7 @@ async def draft_all_node(state: RRState) -> dict:
     response = await llm.ainvoke([
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=(
-            f"Brief: {state['brief']}\nRepo: {state.get('repo_ref') or 'N/A'}\n"
+            f"Today: {date.today().isoformat()}\nBrief: {state['brief']}\nRepo: {state.get('repo_ref') or 'N/A'}\n"
             f"Related Unity Catalog tables: {tables_note}\nPossible duplicate RRs: {dup_note}"
         )),
     ])
@@ -390,6 +433,25 @@ async def _revise_card(card: dict, text: str) -> tuple[dict[str, str], str]:
         return {}, "I couldn't apply that automatically — edit the field directly and I'll pick it up."
 
 
+# Which fields belong to which page, so a reply's page label can be checked against the fields it carries.
+CHAT_PAGE_KEYS: dict[str, set[str]] = {
+    "source-approval": {"sourceTable", "sourceJustification"},
+    "identifiers": {"userStoryId", "arbName", "storyDescription", "proposedSolution", "businessBenefit"},
+    "rr-form": {"title", "businessVertical", "platform", "deploymentType", "priority", "featureId", "useCase", "eta", "useCaseSummary"},
+    "rr-document": {"background", "objective", "sourcePath", "targetPath", "tables", "executionSteps", "testSummary"},
+}
+
+
+def _page_for_fields(claimed: str, fields: dict[str, str]) -> str:
+    """The model sometimes labels RR Form fields as another page (it was caught saying "source-approval" for
+    title/ETA/platform). Trust the fields over the label when they clearly belong elsewhere."""
+    if not fields:
+        return claimed
+    hits = {pg: len(keys & fields.keys()) for pg, keys in CHAT_PAGE_KEYS.items()}
+    best = max(hits, key=hits.get)
+    return best if hits[best] > hits.get(claimed, 0) else claimed
+
+
 async def chat_turn(history: list[dict], form_state: dict, page: str) -> dict:
     """One conversational turn for the side-by-side RR Assistant: chat, guide, or extract."""
     llm = _make_llm()
@@ -405,10 +467,12 @@ async def chat_turn(history: list[dict], form_state: dict, page: str) -> dict:
     try:
         match = re.search(r"\{.*\}", response.content, re.DOTALL)
         raw = json.loads(match.group() if match else response.content)
+        fields = {k: str(v) for k, v in (raw.get("fields") or {}).items() if str(v).strip()}
+        claimed = raw.get("page") if raw.get("page") in ("rr-form", "rr-document", "source-approval", "identifiers") else page
         return {
             "reply": str(raw.get("reply") or "").strip() or "How can I help with your RR?",
-            "page": raw.get("page") if raw.get("page") in ("rr-form", "rr-document", "source-approval", "identifiers") else page,
-            "fields": {k: str(v) for k, v in (raw.get("fields") or {}).items() if str(v).strip()},
+            "page": _page_for_fields(claimed, fields),
+            "fields": fields,
         }
     except Exception:
         # ponytail: never surface a malformed LLM reply as a 500 — degrade to plain chat
@@ -416,6 +480,65 @@ async def chat_turn(history: list[dict], form_state: dict, page: str) -> dict:
 
 
 VALID_FINDING_PAGES = ("identifiers", "rr-form", "source-approval", "rr-document")
+
+
+# ── Guardrails around the validation model ────────────────────────────────────────────────────────
+# The model is good at reading the form but unreliable at "what is required when", so the plain rules are
+# applied here in code: missing required fields are reported by us, and findings on optional fields or
+# on pages outside the review's scope are dropped, whatever the model said.
+
+FORM_REQUIRED = ("title", "areaPath", "iteration", "deploymentType", "businessVertical", "platform", "eta")
+NOT_A_PROBLEM = {  # optional, conditional or filled later: an empty value is correct
+    "taskId", "etaChangeReason", "featureId", "estDevEffort", "estReleaseEffort",
+    "actualDevEffort", "actualReleaseEffort", "originalEstimate", "remaining", "completed",
+}
+
+
+def _blank(v) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip()) or (isinstance(v, (list, dict)) and not v)
+
+
+def _required_gaps(state: dict, scope: str) -> list[dict]:
+    """Findings for required fields that are empty. Only the RR Form is judged here; the document has its own checks."""
+    if scope == "document":
+        return []
+    f = state.get("rr-form") or {}
+    ids = state.get("identifiers") or {}
+    out: list[dict] = []
+
+    def gap(page: str, field: str, message: str) -> None:
+        out.append({"page": page, "field": field, "severity": "blocker", "message": message})
+
+    for k in FORM_REQUIRED:
+        if _blank(f.get(k)):
+            gap("rr-form", k, f"{k} is required and is empty.")
+    if _blank(f.get("useCases")):
+        gap("rr-form", "useCases", "At least one business use case description is required.")
+    if f.get("deploymentType") in ("hybrid", "manual") and _blank(f.get("deploymentReasoning")):
+        gap("rr-form", "deploymentReasoning", f"A {f['deploymentType']} deployment needs a reason for not being automated.")
+    if _blank(ids.get("useCase")):
+        gap("identifiers", "useCase", "No use case is linked to this RR.")
+    if (f.get("rrType") or "normal") == "normal" and _blank(ids.get("arbNumber")):
+        gap("identifiers", "arbNumber", "A Normal RR needs an ARB linked.")
+    return out
+
+
+def _clean_findings(findings: list[dict], state: dict, scope: str) -> list[dict]:
+    allowed = {"identifiers", "rr-form"} if scope == "form" else {"identifiers", "rr-form", "source-approval", "rr-document"}
+    f_state = state.get("rr-form") or {}
+    kept: list[dict] = []
+    for f in findings:
+        page, field = f["page"], f["field"]
+        if page not in allowed or field in NOT_A_PROBLEM:
+            continue
+        if field == "deploymentReasoning" and f_state.get("deploymentType") not in ("hybrid", "manual"):
+            continue
+        # the model complaining about an empty value is replaced by our own required-field check above;
+        # a finding about a field that HAS content (a contradiction, a vague answer) is kept
+        if _blank((state.get(page) or {}).get(field)):
+            continue
+        kept.append(f)
+    return kept
 
 
 async def validate_turn(reviewer_role: str, form_state: dict, message: str) -> dict:
@@ -441,12 +564,28 @@ async def validate_turn(reviewer_role: str, form_state: dict, message: str) -> d
             for f in (raw.get("findings") or [])
             if isinstance(f, dict)
         ]
+        scope = form_state.get("reviewScope") if form_state.get("reviewScope") in ("form", "document") else "all"
+        findings = _clean_findings(findings, form_state, scope)
+        gaps = _required_gaps(form_state, scope)
+        seen = {(g["page"], g["field"]) for g in gaps}
+        findings = gaps + [f for f in findings if (f["page"], f["field"]) not in seen]
+        order = {"blocker": 0, "warning": 1, "info": 2}
+        findings.sort(key=lambda f: order[f["severity"]])
+        blockers = [f for f in findings if f["severity"] == "blocker"]
         rec = raw.get("recommendation")
-        return {
-            "reply": str(raw.get("reply") or "").strip() or "Review complete.",
-            "recommendation": rec if rec in ("approve", "request-changes", "reject") else "request-changes",
-            "findings": findings,
-        }
+        if not blockers:
+            rec = "approve"          # the prompt's own rule: approve only with zero blockers, warnings are fine
+        elif rec not in ("request-changes", "reject"):
+            rec = "request-changes"
+        # The one-line summary is ours whenever there are blockers or none, so it cannot disagree with the list below;
+        # the model's own wording is kept only when the findings are warnings about content.
+        reply = str(raw.get("reply") or "").strip() or "Review complete."
+        if blockers:
+            reply = f"{len(blockers)} required item{'s' if len(blockers) != 1 else ''} to fix before this can move on: " + ", ".join(f["field"] for f in blockers) + "."
+        elif not any(f["severity"] == "warning" for f in findings):
+            notes = len(findings)
+            reply = "No blockers: the required fields are filled in and consistent." + (f" {notes} minor note{'s' if notes != 1 else ''} below." if notes else "")
+        return {"reply": reply, "recommendation": rec, "findings": findings}
     except Exception:
         # ponytail: degrade to a plain reply rather than a 500
         return {

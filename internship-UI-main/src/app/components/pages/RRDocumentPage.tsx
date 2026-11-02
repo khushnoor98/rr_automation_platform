@@ -6,6 +6,7 @@ import {
   EditableTable,
 } from "../shared/FormPrimitives";
 import { FieldFlagButton } from "./FieldFlagButton";
+import { DevFlagMarker } from "../shared/revisionFocus";
 import { inputClass, labelClass, dividerClass, font } from "../../styles/tokens";
 import type { FieldToValidate } from "../shared/validation";
 import { tableHasData } from "../shared/tableData";
@@ -105,7 +106,7 @@ export function SectionContent({ section, reviewerMode, flags = {}, onFlag, form
   const flag = (key: string) =>
     reviewerMode && onFlag ? (
       <FieldFlagButton fieldKey={key} flags={flags} onFlag={onFlag} />
-    ) : null;
+    ) : <DevFlagMarker fieldKey={key} />;
 
   switch (section) {
     case "introduction":

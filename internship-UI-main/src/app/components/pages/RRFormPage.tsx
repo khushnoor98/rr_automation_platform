@@ -9,15 +9,18 @@ import { RRPageShell } from "../shared/RRPageShell";
 import { DarkSelect } from "../shared/DarkSelect";
 import type { SelectOption } from "../shared/DarkSelect";
 import { FieldFlagButton } from "./FieldFlagButton";
+import { SaveButton, type SaveStatus } from "../shared/docForm";
+import { DevFlagMarker, useRevisionFocus, rrFormTabFor } from "../shared/revisionFocus";
 import { AIValidationModal } from "../shared/AIValidationModal";
 import { evaluateFields } from "../shared/validation";
+import { useAIValidation } from "../../../hooks/useAIValidation";
 import type { FieldToValidate } from "../shared/validation";
 import { RR_DOCUMENT_STAGES } from "./RRApprovalTypes";
 import type { RRType } from "../sidebar/types";
 import { inputClass, dividerClass, font, fontSemi } from "../../styles/tokens";
 
 import type { RRSubmissionData } from "../../types/rrTypes";
-import { useRR, useUpdateRR, useCreateRR, useSubmitRR } from "../../../hooks/useRRs";
+import { useRR, useUpdateRR, useCreateRR, useSubmitRR, type ServerRR } from "../../../hooks/useRRs";
 import { useUseCases, useARBs } from "../../../hooks/useRegistry";
 import { TeamMembersEditor } from "../shared/TeamMembersEditor";
 export type { RRSubmissionData };
@@ -39,11 +42,13 @@ function RRFormInner({
   onFlag,
   onValidChange,
   actualRRId,
+  savedRR,
   submitter,
   initialData,
   onSave,
   onSubmitForReview,
   submitPending,
+  saveStatus,
   submitResult,
 }: {
   rrType?: RRType;
@@ -52,11 +57,14 @@ function RRFormInner({
   onFlag?: (key: string, comment: string) => void;
   onValidChange?: (valid: boolean) => void;
   actualRRId?: string;
+  /** The saved RR, for the AI validation to audit. */
+  savedRR?: ServerRR;
   submitter?: string;
   initialData?: Record<string, unknown>;
   onSave?: (data: Record<string, unknown>) => void;
   onSubmitForReview?: (data: Record<string, unknown>) => void;
   submitPending?: boolean;
+  saveStatus?: SaveStatus;
   submitResult?: { ok: true; displayId: string } | { ok: false; missing: string[] } | null;
 }) {
   const isReviewer = mode === "reviewer";
@@ -163,7 +171,8 @@ function RRFormInner({
     ? ["Task Details", "Use Cases", "Deployment", "Related Work", "Minor/Bug Fix", "Business Info", "Delivery", "Efforts"]
     : baseTabs;
 
-  const [activeTab, setActiveTab] = useState(tabs[0]);
+  const { focusKey } = useRevisionFocus();
+  const [activeTab, setActiveTab] = useState(() => (focusKey && rrFormTabFor(focusKey)) || tabs[0]);
 
   useEffect(() => {
     (window as any).__rrFormGetData = () => ({ taskType: rrType, title, areaPath, iteration });
@@ -172,9 +181,10 @@ function RRFormInner({
   const flag = (key: string) =>
     isReviewer && onFlag ? (
       <FieldFlagButton fieldKey={key} flags={flags} onFlag={onFlag} />
-    ) : null;
+    ) : <DevFlagMarker fieldKey={key} />;
 
   const [showValidation, setShowValidation] = useState(false);
+  const aiValidation = useAIValidation(savedRR, "rr-team", "form");
 
   function getValidationFields(tab: string): FieldToValidate[] {
     switch (tab) {
@@ -323,6 +333,7 @@ function RRFormInner({
                 <div className="flex-1">
                   <label className={`block text-xs text-neutral-400 mb-1 ${font}`}>
                     Use Case {idx + 1}
+                    {idx === 0 && <span className="text-red-400 ml-1">*</span>}
                     {flag(`useCase-${idx}`)}
                   </label>
                   <textarea
@@ -596,12 +607,7 @@ function RRFormInner({
           </div>
           {!isReviewer && (
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => onSave?.(collectData())}
-                className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${font} bg-neutral-800 hover:bg-neutral-700`}
-              >
-                Save
-              </button>
+              <SaveButton onSave={() => onSave?.(collectData())} status={saveStatus} />
               <button
                 onClick={() => onSubmitForReview?.(collectData())}
                 disabled={!isFormValid || submitPending}
@@ -613,7 +619,7 @@ function RRFormInner({
           )}
           {isReviewer && (
             <button
-              onClick={() => setShowValidation(true)}
+              onClick={() => { setShowValidation(true); void aiValidation.run(); }}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-blue-400 border border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10 transition-colors ${font} shrink-0`}
             >
               <Renew size={14} />
@@ -638,6 +644,7 @@ function RRFormInner({
         onClose={() => setShowValidation(false)}
         checks={evaluateFields(getValidationFields(activeTab))}
         title={`AI Validation Results — ${activeTab}`}
+        ai={aiValidation}
       />
     </div>
   );
@@ -741,14 +748,21 @@ export function RRFormPage({
     setFlags((f) => ({ ...f, [key]: comment }));
   }
 
+  // Save and Submit both go through updateRR, so remember which one is in flight: Save must not
+  // make the Submit button read "Submitting…".
+  const [action, setAction] = useState<"save" | "submit" | null>(null);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+
   function handleSave(data: Record<string, unknown>) {
     if (!workingRRId) return;
-    updateRR.mutate({ id: workingRRId, ...toGateFields(data) });
+    setAction("save");
+    updateRR.mutate({ id: workingRRId, ...toGateFields(data) }, { onSuccess: () => setSavedAt(new Date()) });
   }
 
   function handleSubmitForReview(data: Record<string, unknown>) {
     if (!workingRRId) return;
     setSubmitResult(null);
+    setAction("submit");
     updateRR.mutate({ id: workingRRId, ...toGateFields(data) }, {
       onSuccess: () => {
         submitRR.mutate(workingRRId, {
@@ -824,6 +838,7 @@ export function RRFormPage({
       showRevisions={mode !== "reviewer"}
       rrId={workingRRId}
       submitDisabled={!formValid}
+      hideSubmit={mode !== "reviewer"}
     >
       <RRFormInner
         // Remount when the fetch lands — field state is seeded from initialData
@@ -835,11 +850,13 @@ export function RRFormPage({
         onFlag={handleFlag}
         onValidChange={setFormValid}
         actualRRId={currentRR?.display_id ?? currentRR?.id ?? workingRRId}
+        savedRR={currentRR}
         submitter={currentRR?.created_by_name ?? currentRR?.created_by ?? undefined}
         initialData={initialData}
         onSave={mode !== "reviewer" ? handleSave : undefined}
         onSubmitForReview={mode !== "reviewer" ? handleSubmitForReview : undefined}
-        submitPending={updateRR.isPending || submitRR.isPending}
+        submitPending={(action === "submit" && updateRR.isPending) || submitRR.isPending}
+        saveStatus={{ pending: action === "save" && updateRR.isPending, error: action === "save" ? ((updateRR.error as Error | null)?.message ?? null) : null, savedAt }}
         submitResult={submitResult}
       />
     </RRPageShell>

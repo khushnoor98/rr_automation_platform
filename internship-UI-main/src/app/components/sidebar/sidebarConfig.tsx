@@ -1,6 +1,7 @@
 import React from "react";
 import {
   CheckmarkOutline,
+  ChartLineData,
   Renew,
   Flag,
   DocumentAdd,
@@ -58,6 +59,7 @@ export function getSidebarContent(activeSection: string, role: UserRole, rrType:
             { icon: <Renew size={16} className="text-neutral-50" />,  label: "Release Pipeline", page: "release-pipeline" },
             { icon: <Ai size={16} className="text-neutral-50" />,     label: "RR Validation", page: "rr-validation" },
             { icon: <InProgress size={16} className="text-neutral-50" />, label: "Deployments", page: "deployments" },
+            { icon: <ChartLineData size={16} className="text-neutral-50" />, label: "Analytics", page: "analytics" },
           ],
         },
       ],

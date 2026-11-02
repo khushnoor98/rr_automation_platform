@@ -45,6 +45,10 @@ SELECT
   round((unix_timestamp(b.closed_at) - unix_timestamp(b.went_live_at)) / 86400.0, 2) AS post_deploy_days,
   round((unix_timestamp(b.closed_at) - unix_timestamp(b.submitted_at)) / 86400.0, 2) AS end_to_end_days,
   round((unix_timestamp(coalesce(b.retired_at, b.as_of)) - unix_timestamp(b.went_live_at)) / 86400.0, 2) AS days_live,
+  -- how close to release: the planned deployment date TOPs recorded, else the ETA; counted only until the RR is live
+  coalesce(b.planned_deployment, b.eta) AS release_date,
+  (b.planned_deployment IS NOT NULL) AS has_planned_deployment,
+  CASE WHEN b.went_live_at IS NULL THEN datediff(coalesce(b.planned_deployment, b.eta), CAST(b.as_of AS DATE)) END AS days_to_release,
   -- overdue (decision 3): past ETA and not yet live
   (b.went_live_at IS NULL AND b.eta IS NOT NULL AND b.eta < CAST(b.as_of AS DATE)) AS is_overdue,
   CASE WHEN b.went_live_at IS NULL AND b.eta IS NOT NULL AND b.eta < CAST(b.as_of AS DATE)
@@ -62,7 +66,7 @@ FROM (
     c.state AS rr_state,
     r.created_by AS owner_user_id, u.user_name AS owner_name,
     r.created_at, t.submitted_at, r.last_edited_at, t.last_event_at,
-    r.eta, r.eta_change_reason,
+    r.eta, r.eta_change_reason, td.planned_deployment,
     r.deployment_type, r.business_vertical, r.platform,
     r.regularised_by_tops, r.infosec_approval, r.parent_rr_id,
     r.est_dev_effort_hours, r.est_release_effort_hours, r.actual_dev_effort_hours, r.actual_release_effort_hours,
@@ -85,6 +89,8 @@ FROM (
                     max(CASE WHEN stage_id = 'tops' THEN approved_at END) AS tops_approved_at
              FROM rr_analytics.gold.fact_stage_round GROUP BY rr_id) ap ON ap.rr_id = r.id
   LEFT JOIN rr_analytics.silver.rr_live_tracker lt ON lt.rr_id = r.id
+  LEFT JOIN (SELECT rr_id, TRY_CAST(planned_deployment AS DATE) AS planned_deployment
+             FROM rr_analytics.silver.tops_deployment_info) td ON td.rr_id = r.id
   LEFT JOIN (SELECT rr_id, min(created_at) AS closed_at FROM rr_analytics.silver.rr_deployment_transitions
              WHERE stage_id = 'close' AND to_status = 'done' GROUP BY rr_id) cl ON cl.rr_id = r.id
   LEFT JOIN (SELECT parent_rr_id, min(created_at) AS first_bugfix_at FROM rr_analytics.silver.rrs

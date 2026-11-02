@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { useDocumentContext, dashboardApprovalStatuses } from "../../../hooks/useDocumentContext";
+import { useAttachments } from "../../../hooks/useAttachments";
 import {
   CheckmarkFilled,
   InProgress,
@@ -18,6 +20,7 @@ import type { RRType } from "../sidebar/types";
 import { font, fontSemi } from "../../styles/tokens";
 import { useRRs, toDashboardItem } from "../../../hooks/useRRs";
 import { RRSummaryPanel } from "./RRSummaryPanel";
+import { RRFlowTimeline } from "../shared/RRFlowTimeline";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -386,6 +389,8 @@ export function RRDashboardPage({
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const selected = newRR ? EMPTY_RR : (ALL_RRS.find((r) => r.id === selectedId) ?? ALL_RRS[0] ?? EMPTY_RR);
+  const { data: docCtx } = useDocumentContext(newRR ? undefined : selected.id);
+  const { data: attachments } = useAttachments(newRR ? undefined : selected.id);
 
   // Switch to a new defaultSelectedId when the prop changes; also auto-select first RR when data loads
   useEffect(() => {
@@ -405,13 +410,15 @@ export function RRDashboardPage({
     if (id && id !== defaultSelectedId) onSelectRR?.(id);
   }, [selectedId, ALL_RRS.length, newRR]);
 
-  // Reset team + source required state when switching RRs
+  // Reset team + source required state when switching RRs. It must also run when the server's members
+  // arrive: a reviewer opens this page with the RR already chosen (defaultSelectedId), so selectedId never
+  // changes when the list loads and the team boxes would stay on the empty first render.
   useEffect(() => {
     setDevelopers([...selected.developers]);
     setLeads([...selected.leads]);
     setPdms([...selected.pdms]);
     setSourceRequired(initSourceRequired(selected));
-  }, [selectedId]);
+  }, [selectedId, selected.id, selected.developers.join("|"), selected.leads.join("|"), selected.pdms.join("|")]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -429,7 +436,11 @@ export function RRDashboardPage({
     setSourceRequired((prev) => ({ ...prev, [approver]: !prev[approver] }));
 
   const statusCfg = rrStatusConfig[selected.status];
-  const visibleSourceApprovals = [...selected.sourceApprovals].sort((a, b) => a.approver.localeCompare(b.approver));
+  // The panel used to show "Pending" for every row whatever had happened; take the real status where the portal has one.
+  const realStatus = dashboardApprovalStatuses(docCtx, (attachments ?? []).map((f) => f.field_key));
+  const visibleSourceApprovals = selected.sourceApprovals
+    .map((a) => ({ ...a, status: realStatus[a.approver] ?? a.status }))
+    .sort((a, b) => a.approver.localeCompare(b.approver));
 
   function handleApplyTeam(team: SavedTeam) {
     if (team.developers.length) setDevelopers([...team.developers]);
@@ -631,6 +642,16 @@ export function RRDashboardPage({
           <span className={`text-[11px] text-neutral-500 ${font}`}>by {selected.lastEdited.by}</span>
         </InfoCard>
       </div>
+
+      {/* ── Flow ─────────────────────────────────────────────────────── */}
+      {!newRR && selected.id && (
+        <div className="mb-4">
+          <h2 className={`text-[11px] uppercase tracking-wide text-neutral-500 mb-2 px-0.5 ${font}`}>Flow</h2>
+          <div className="bg-neutral-950 border border-neutral-800 rounded-xl">
+            <RRFlowTimeline rrId={selected.id} horizontal />
+          </div>
+        </div>
+      )}
 
       {/* ── Team Members ─────────────────────────────────────────────── */}
       <div className="mb-4">

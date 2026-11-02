@@ -42,7 +42,7 @@ export interface ValidationResult {
 export async function validateTurn(
   threadId: string,
   reviewerRole: ReviewerRole,
-  formState: Record<string, string>,
+  formState: Record<string, unknown>,
   message: string,
   signal?: AbortSignal
 ): Promise<ValidationResult> {

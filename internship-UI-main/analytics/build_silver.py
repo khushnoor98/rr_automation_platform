@@ -20,6 +20,7 @@ TABLES = {
   "rr_deployment_stages": (["rr_id", "stage_id"], None),
   "rr_deployment_transitions": (["id"], None),
   "rr_live_tracker": (["id"], None),
+  "tops_deployment_info": (["rr_id"], None),
 }
 
 def uuid_expr(c):

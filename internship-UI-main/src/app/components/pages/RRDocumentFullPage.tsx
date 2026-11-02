@@ -5,14 +5,17 @@ import { SectionTabs, CompletionBar, RegularisedByTopsSection } from "../shared/
 import { RRPageShell } from "../shared/RRPageShell";
 import { AIValidationModal } from "../shared/AIValidationModal";
 import { evaluateFields } from "../shared/validation";
+import { useAIValidation } from "../../../hooks/useAIValidation";
 import { STAGES, STAGES_TOPS_REGULATED } from "./RRApprovalTypes";
 import { dividerClass, font, fontSemi } from "../../styles/tokens";
 import { useRR, useUpdateRR } from "../../../hooks/useRRs";
 import { useAttachments } from "../../../hooks/useAttachments";
 import { useDocumentContext, derivedSummaries } from "../../../hooks/useDocumentContext";
+import { useRevisionFocus, docSectionFor } from "../shared/revisionFocus";
 import { PrivacyChecklist } from "../shared/PrivacyChecklist";
+import { FieldFlagButton } from "./FieldFlagButton";
 import { NoRRBanner, SaveButton, applyMasked, type SaveStatus } from "../shared/docForm";
-import type { FieldMaskReport } from "../../../hooks/useRRs";
+import type { FieldMaskReport, ServerRR } from "../../../hooks/useRRs";
 
 const SECTION_KEYS = Object.keys(SECTION_META);
 const SECTION_TABS = SECTION_KEYS.map((k) => SECTION_META[k].title);
@@ -20,7 +23,8 @@ const SECTION_TABS = SECTION_KEYS.map((k) => SECTION_META[k].title);
 // Share of the document's checks (every tab) that pass for what has been entered so far.
 function completionPct(formData: Record<string, string>, attached: string[], derived: Record<string, string>): number {
   const checks = SECTION_KEYS.flatMap((k) => evaluateFields(getSectionValidationFields(k, formData, attached, derived)));
-  return checks.length ? Math.round((checks.filter((c) => c.status === "pass").length / checks.length) * 100) : 0;
+  const counted = checks.filter((c) => c.status !== "skipped");
+  return counted.length ? Math.round((counted.filter((c) => c.status === "pass").length / counted.length) * 100) : 0;
 }
 
 // ─── Document form panel ──────────────────────────────────────────────────────
@@ -42,12 +46,18 @@ interface DocumentFormProps {
   rrId?: string;
   attached: string[];
   derived: Record<string, string>;
+  savedRR?: ServerRR;
 }
 
-function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, saveStatus, maskTick = 0, rrLabel, rrId, attached, derived }: DocumentFormProps) {
+function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onRegularisedByTopsChange, topsReasoning, onTopsReasoningChange, formData, onFormChange, onSave, saveStatus, maskTick = 0, rrLabel, rrId, attached, derived, savedRR }: DocumentFormProps) {
   const isReviewer = mode === "reviewer";
-  const [activeTab, setActiveTab] = useState(privacyOnly ? "Infosec" : SECTION_TABS[0]);
+  const { focusKey } = useRevisionFocus();
+  const [activeTab, setActiveTab] = useState(() => {
+    const section = focusKey ? docSectionFor(focusKey) : undefined;
+    return privacyOnly ? "Infosec" : (section && SECTION_META[section]?.title) || SECTION_TABS[0];
+  });
   const [showValidation, setShowValidation] = useState(false);
+  const aiValidation = useAIValidation(savedRR, "rr-team", "document");
 
   const activeKey = privacyOnly ? "infosec" : SECTION_KEYS[SECTION_TABS.indexOf(activeTab)];
 
@@ -70,7 +80,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
           {!isReviewer && <SaveButton onSave={onSave} status={saveStatus} />}
           {isReviewer && (
             <button
-              onClick={() => setShowValidation(true)}
+              onClick={() => { setShowValidation(true); void aiValidation.run(); }}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-blue-400 border border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10 transition-colors ${font} shrink-0`}
             >
               <Renew size={14} />
@@ -104,6 +114,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
             showRetention
             piiTag={formData["tbl-pii-tag"]}
             piiVerifiedBy={formData["tbl-pii-verified-by"]}
+            flagFor={isReviewer ? (key) => <FieldFlagButton fieldKey={key} flags={flags} onFlag={onFlag} /> : undefined}
           />
         )}
 
@@ -135,6 +146,7 @@ function DocumentForm({ mode, privacyOnly, flags, onFlag, regularisedByTops, onR
         onClose={() => setShowValidation(false)}
         checks={evaluateFields(getSectionValidationFields(activeKey, formData, attached, derived))}
         title={`AI Validation Results — ${SECTION_META[activeKey]?.title ?? ""}`}
+        ai={aiValidation}
       />
     </div>
   );
@@ -203,6 +215,7 @@ export function RRDocumentFullPage({ mode, reviewer, rrId }: { mode?: "reviewer"
         rrId={rrId}
         attached={attached}
         derived={derived}
+        savedRR={currentRR}
         mode={mode}
         privacyOnly={privacyOnly}
         flags={flags}

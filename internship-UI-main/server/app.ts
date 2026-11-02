@@ -13,6 +13,7 @@ import topsRoutes  from "./routes/tops.ts";
 import arbRoutes   from "./routes/arb.ts";
 import notifRoutes from "./routes/notifications.ts";
 import agentsRoutes from "./routes/agents.ts";
+import analyticsRoutes from "./routes/analytics.ts";
 import { approvalRequestsRouter, myApprovalsRouter } from "./routes/approvals.ts";
 
 export const app = new Hono();
@@ -50,5 +51,6 @@ app.route("/notifications",    notifRoutes);
 app.route("/approval-requests", approvalRequestsRouter);
 app.route("/my-approvals",      myApprovalsRouter);
 app.route("/agents",            agentsRoutes);
+app.route("/analytics",         analyticsRoutes);
 
-// Static serving is added by the entry point (index.ts for local dev, Vercel CDN in prod)
+// Static serving is added by the entry point (index.ts)

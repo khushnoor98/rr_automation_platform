@@ -4,7 +4,7 @@ import { app } from "./app.ts";
 import { initSchema, seedIfEmpty, migratePasswordsIfNeeded, ensureAdminUser, ensureMyApprovalsSeeded, ensureRRsSeeded, ensureChatSenderColumns, loadStageRolePermissions } from "./db/client.ts";
 import { setDbReady } from "./db/ready.ts";
 
-// Serve Vite-built frontend for local dev (Vercel CDN handles this in prod)
+// Serve the Vite-built frontend (dist/) from the same process
 app.use("/*", serveStatic({ root: "dist" }));
 app.use("/*", serveStatic({ path: "dist/index.html" }));
 

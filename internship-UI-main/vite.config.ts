@@ -39,6 +39,11 @@ export default defineConfig({
       '/notifications': 'http://localhost:3001',
       '/approval-requests': 'http://localhost:3001',
       '/my-approvals': 'http://localhost:3001',
+      // registry (use cases, ARBs, number ledger) and post-deployment tracking were missing, so locally
+      // those calls got index.html back and the pickers looked empty
+      '/registry': 'http://localhost:3001',
+      '/deployments': 'http://localhost:3001',
+      '/analytics': 'http://localhost:3001',
     },
   },
 })

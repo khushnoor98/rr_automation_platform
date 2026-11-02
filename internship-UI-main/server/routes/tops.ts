@@ -44,18 +44,25 @@ tops.patch("/:id/tops-info", requireRole("tops"), async (c) => {
   // §7: a BCR code is issued through the permanent bcr_codes ledger before it can ever be
   // written onto tops_deployment_info.cr_number (that column is a real FK to bcr_codes(cr_number)
   // now) — this is what actually enforces "cannot be reused," not just a UNIQUE on this table.
-  if (body.cr_number !== undefined) {
-    try {
-      await query(
-        "INSERT INTO bcr_codes (cr_number, rr_id, issued_by) VALUES (?, ?, ?)",
-        [body.cr_number, id, user.userId]
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (message.includes("duplicate key")) {
-        return c.json({ error: `BCR code ${body.cr_number} has already been issued and cannot be reused` }, 409);
+  if (body.cr_number) {
+    // Saving the same code again for the same RR (editing the other fields) is not a reuse.
+    const issued = (await query<{ rr_id: string }>("SELECT rr_id FROM bcr_codes WHERE cr_number = ?", [body.cr_number]))[0];
+    if (issued && issued.rr_id !== id) {
+      return c.json({ error: `BCR code ${body.cr_number} has already been issued and cannot be reused` }, 409);
+    }
+    if (!issued) {
+      try {
+        await query(
+          "INSERT INTO bcr_codes (cr_number, rr_id, issued_by) VALUES (?, ?, ?)",
+          [body.cr_number, id, user.userId]
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes("duplicate key")) {
+          return c.json({ error: `BCR code ${body.cr_number} has already been issued and cannot be reused` }, 409);
+        }
+        throw err;
       }
-      throw err;
     }
   }
 

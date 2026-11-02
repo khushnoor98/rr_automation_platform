@@ -205,7 +205,8 @@ def build():
 # ---- row construction (column names must match the Bronze tables) --------------------------------------------------
 def tables(use_cases, rrs, drafts):
     T = {k: [] for k in ["users", "use_cases", "rrs", "rr_current_state", "rr_approval_stages", "rr_stage_transitions",
-                         "rr_members", "rr_use_case_link", "rr_deployment_stages", "rr_deployment_transitions", "rr_live_tracker"]}
+                         "rr_members", "rr_use_case_link", "rr_deployment_stages", "rr_deployment_transitions", "rr_live_tracker",
+                         "tops_deployment_info"]}
     for u in USERS: T["users"].append({"id": u["id"], "username": u["username"], "role": u["role"], "name": u["name"]})
     for c in use_cases:
         T["use_cases"].append({"id": c["id"], "use_case_number": c["number"], "title": c["title"], "business_vertical": c["vertical"],
@@ -251,6 +252,20 @@ def tables(use_cases, rrs, drafts):
             for sid, frm, to, detail, at, actor in dep["trans"]:
                 T["rr_deployment_transitions"].append({"id": uid(), "rr_id": r["id"], "stage_id": sid, "from_status": frm, "to_status": to,
                                                        "detail": detail, "actor_id": actor["id"] if actor else None, "created_at": at})
+    # TOPs deployment details (CR number, executor, planned deployment date): filled once an RR reaches TOPs. Drawn from a
+    # generator of its own, so adding this table does not move any number the rest of the demo data already produced.
+    cr_n = 0
+    for r in rrs:
+        tops = r["stages"]["tops"]["status"]
+        if tops not in ("reviewing", "approved", "revise"): continue
+        g = random.Random(f"{SEED}-tops-{r['id']}")
+        if r["state"] == "completed": planned = r["completed_at"].date() + timedelta(days=g.randint(1, 7))
+        else: planned = NOW.date() + timedelta(days=g.randint(-4, 21))     # still in TOPs: some due soon, some already past
+        cr_n += 1
+        T["tops_deployment_info"].append({"rr_id": r["id"], "cr_number": f"DEMO-CR-{cr_n:04d}",
+                                          "cr_executor": g.choice(["Ops Team", "Release Ops", "Platform Ops"]),
+                                          "cr_presentation_date": (planned - timedelta(days=g.randint(2, 5))).isoformat(),
+                                          "planned_deployment": planned.isoformat()})
     for d in drafts:
         T["rrs"].append({"id": d["id"], "display_id": None, "title": "Demo draft", "rr_type": d["type"], "status": "draft",
                          "business_vertical": d["use_case"]["vertical"], "platform": d["use_case"]["platform"],
@@ -269,10 +284,11 @@ def lit(v, typ):
     if typ in ("TIMESTAMP", "TIMESTAMP_NTZ"): return f"timestamp'{v:%Y-%m-%d %H:%M:%S}'"
     return str(v)       # numbers
 
-def write(T):
+def write(T, only=None):
     run("CREATE SCHEMA IF NOT EXISTS rr_analytics.bronze_seed COMMENT 'DEMO DATA ONLY: synthetic RR history for dashboard development (analytics/seed.py). Drop to remove.'")
     lsn = 1
     for name, rows in T.items():
+        if only and name != only: continue
         full = f"rr_analytics.bronze_seed.lb_{name}_history"
         run(f"CREATE OR REPLACE TABLE {full} AS SELECT * FROM rr_analytics.bronze.lb_{name}_history WHERE 1 = 0")
         _, cols = run(f"SELECT column_name, data_type FROM rr_analytics.information_schema.columns WHERE table_schema='bronze' AND table_name='lb_{name}_history' ORDER BY ordinal_position")
@@ -298,4 +314,5 @@ def summary(rrs, drafts):
 if __name__ == "__main__":
     uc, rrs, drafts = build()
     summary(rrs, drafts)
-    if "--dry-run" not in sys.argv: write(tables(uc, rrs, drafts))
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None   # rewrite just one table
+    if "--dry-run" not in sys.argv: write(tables(uc, rrs, drafts), only)

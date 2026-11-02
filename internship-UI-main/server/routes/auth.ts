@@ -19,9 +19,18 @@ const LoginSchema = z.object({
 // Replace keyGenerator's store with Redis (e.g. rate-limiter-flexible) if you run multiple instances.
 const loginLimiter = rateLimiter({
   windowMs: 15 * 60 * 1000,
-  limit: process.env.E2E === "1" ? 10000 : 10, // ponytail: relaxed for E2E test runs
+  limit: process.env.E2E === "1" ? 10000 : 20, // ponytail: relaxed for E2E test runs
   standardHeaders: "draft-6",
-  keyGenerator: (c) => c.req.header("x-forwarded-for") ?? "unknown",
+  // Only failed attempts count: switching roles by re-logging in must not eat the budget.
+  skipSuccessfulRequests: true,
+  // Key on address + username: behind the Databricks proxy a whole room can share one address,
+  // so an address-only key lets one person's attempts lock everyone out.
+  keyGenerator: async (c) => {
+    const ip = c.req.header("x-forwarded-for") ?? "unknown";
+    const body = await c.req.json().catch(() => null);
+    const user = typeof body?.username === "string" ? body.username.slice(0, 64) : "";
+    return `${ip}|${user}`;
+  },
 });
 
 // Pre-hash a dummy password at module load so we always run argon2.verify regardless of whether
@@ -29,7 +38,7 @@ const loginLimiter = rateLimiter({
 const DUMMY_HASH = await pw.hash("__timing_safety_dummy__");
 
 auth.post("/login", loginLimiter, zValidator("json", LoginSchema), async (c) => {
-  // ponytail: 8s covers a cold Fluid instance's DDL init; Vercel's function timeout is 300s so this is safe headroom.
+  // Wait up to 8s for the DB init (cold start) before answering 503.
   const ready = await Promise.race([
     dbReady.then(() => true).catch(() => false),
     new Promise<false>(r => setTimeout(() => r(false), 8000)),

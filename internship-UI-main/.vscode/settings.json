@@ -1,4 +1,0 @@
-{
-  "python.defaultInterpreterPath": "${workspaceFolder}/rr-agent/.venv/bin/python",
-  "python.analysis.extraPaths": ["${workspaceFolder}/rr-agent"]
-}

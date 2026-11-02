@@ -10,7 +10,8 @@ import { font, fontSemi } from "../../styles/tokens";
 import { validateTurn, describeAgentError } from "../../../lib/rrAgentClient";
 import type { ReviewerRole, ValidationFinding, ValidationResult } from "../../../lib/rrAgentClient";
 import type { UserRole } from "../sidebar/types";
-import { loadAssistantSnapshot } from "./FormAssistantView";
+import { useRR } from "../../../hooks/useRRs";
+import { buildValidationState } from "../../../lib/validationState";
 
 function reviewerRoleFor(role: UserRole): ReviewerRole {
   if (role === "rr-manager" || role === "privacy" || role === "tops") return role;
@@ -83,6 +84,7 @@ function FindingsCard({ result }: { result: ValidationResult }) {
 
 export function ValidationAssistantView({ role, rrId }: { role: UserRole; rrId?: string }) {
   const reviewerRole = reviewerRoleFor(role);
+  const { data: savedRR } = useRR(rrId ?? "");
   const threadIdRef = useRef(crypto.randomUUID());
   const scrollRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
@@ -91,7 +93,7 @@ export function ValidationAssistantView({ role, rrId }: { role: UserRole; rrId?:
       id: uid(),
       role: "assistant",
       text: rrId
-        ? `This review thread is scoped to ${rrId} — I'm auditing its current draft as ${reviewerRole}. Ask about a specific field, or say "validate all".`
+        ? `This review thread is scoped to this RR — I'm auditing its current draft as ${reviewerRole}. Ask about a specific field, or say "validate all".`
         : `I'm the RR Validation Assistant, reviewing as ${reviewerRole}. Open an RR to audit its draft — completeness, cross-page consistency, and the checks your team cares about.`,
       timestamp: now(),
     },
@@ -113,11 +115,11 @@ export function ValidationAssistantView({ role, rrId }: { role: UserRole; rrId?:
     let reply: string;
     let result: ValidationResult | undefined;
     try {
-      // Snapshot is read from the open RR's per-RR store
+      // What is saved on the server for the open RR, not whatever the drafting assistant cached locally
       result = await validateTurn(
         threadIdRef.current,
         reviewerRole,
-        rrId ? loadAssistantSnapshot(rrId) : {},
+        savedRR ? buildValidationState(savedRR) : {},
         text
       );
       reply = result.reply;
@@ -145,9 +147,12 @@ export function ValidationAssistantView({ role, rrId }: { role: UserRole; rrId?:
           <p className="text-neutral-500 text-sm">Audit one RR at a time — findings stay with its thread</p>
         </div>
         <div className="flex items-center gap-2.5">
-          {rrId && (
-            <span className={`px-2.5 py-1 rounded-md text-[12px] ${fontSemi} text-blue-300 bg-blue-500/10 border border-blue-500/35 tracking-wide`}>
-              {rrId}
+          {rrId && savedRR && (
+            <span
+              title={savedRR.display_id ? undefined : `Internal id ${rrId}. The RR number is issued once the RR Team passes the release form.`}
+              className={`px-2.5 py-1 rounded-md text-[12px] ${fontSemi} text-blue-300 bg-blue-500/10 border border-blue-500/35 tracking-wide`}
+            >
+              {savedRR.display_id ?? "No RR number yet"}
             </span>
           )}
           <span className="px-3 py-1 rounded-full text-[12px] text-neutral-300 border border-neutral-700 bg-neutral-900">
@@ -207,7 +212,7 @@ export function ValidationAssistantView({ role, rrId }: { role: UserRole; rrId?:
               <textarea
                 className={`flex-1 bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2.5 text-[13px] text-neutral-50 placeholder:text-neutral-600 outline-none focus:border-neutral-600 transition-colors resize-none ${font}`}
                 rows={2}
-                placeholder={rrId ? `Ask about ${rrId}, or say "validate all"...` : 'Ask about a field, or say "validate all"...'}
+                placeholder={rrId ? `Ask about ${savedRR?.display_id ?? "this RR"}, or say "validate all"...` : 'Ask about a field, or say "validate all"...'}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {

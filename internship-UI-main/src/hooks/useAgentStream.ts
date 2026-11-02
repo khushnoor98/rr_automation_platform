@@ -18,6 +18,8 @@ type Action =
   | { type: "PHASE"; phase: Phase }
   | { type: "USER_MESSAGE"; text: string }
   | { type: "EVENT"; event: AgentEvent }
+  | { type: "RESTORE"; vm: AgentVM }
+  | { type: "RESET" }
   | { type: "SET_AUTO_COMPACT"; value: boolean };
 
 function reducer(vm: AgentVM, action: Action): AgentVM {
@@ -25,7 +27,12 @@ function reducer(vm: AgentVM, action: Action): AgentVM {
     case "INIT":
       return { ...INITIAL_VM, threadId: action.threadId, phase: "streaming" };
     case "PHASE":
-      return { ...vm, phase: action.phase };
+      // a new request is starting: whatever failed before is no longer the state of the draft
+      return { ...vm, phase: action.phase, error: action.phase === "streaming" ? null : vm.error };
+    case "RESTORE":
+      return action.vm;
+    case "RESET":
+      return INITIAL_VM;
     case "USER_MESSAGE":
       return { ...vm, timeline: [...vm.timeline, { kind: "message", role: "user", text: action.text }] };
     case "SET_AUTO_COMPACT":
@@ -80,7 +87,7 @@ function reducer(vm: AgentVM, action: Action): AgentVM {
           };
         }
         case "done":
-          return { ...vm, phase: "done" };
+          return { ...vm, phase: "done", error: null };
         case "error":
           return { ...vm, phase: "error", error: ev.message };
         default:
@@ -156,6 +163,20 @@ export function useAgentStream() {
     });
   }, [runStream]);
 
+  // Put a draft back after the page was left and reopened (the server's graph keeps its own state per thread id).
+  // Drop the draft: stop any stream still running and go back to "no draft".
+  const discard = useCallback(() => {
+    ctrl.current?.abort();
+    threadIdRef.current = "";
+    lastBriefRef.current = null;
+    dispatch({ type: "RESET" });
+  }, []);
+
+  const hydrate = useCallback((saved: AgentVM) => {
+    threadIdRef.current = saved.threadId;
+    dispatch({ type: "RESTORE", vm: saved });
+  }, []);
+
   const replay = useCallback(() => {
     if (lastBriefRef.current) {
       const { brief, repoRef } = lastBriefRef.current;
@@ -209,5 +230,5 @@ export function useAgentStream() {
     runStream("/agents/restore", { thread_id: threadIdRef.current, checkpoint_id: checkpointId });
   }, [runStream]);
 
-  return { vm, start, replay, resume, sendMessage, restore, toggleAutoCompact };
+  return { vm, start, replay, resume, sendMessage, restore, hydrate, discard, toggleAutoCompact };
 }

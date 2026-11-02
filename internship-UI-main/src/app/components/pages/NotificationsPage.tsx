@@ -8,14 +8,15 @@ import {
   DocumentAdd,
   InProgress,
   IbmSecurity,
+  Chat,
   Close,
 } from "@carbon/icons-react";
 import { font, fontSemi } from "../../styles/tokens";
-import { useNotifications, useDismissNotif, useClearAllNotifs, type Notif } from "../../../hooks/useNotifications";
+import { useNotifications, useDismissNotif, useClearAllNotifs, useMarkRead, type Notif } from "../../../hooks/useNotifications";
 
 // ── Type display config ───────────────────────────────────────────────────────
 
-type NotifType = "approval" | "assignment" | "stage" | "arb" | "submission" | "deployment" | "system";
+type NotifType = "approval" | "assignment" | "stage" | "arb" | "submission" | "deployment" | "message" | "system";
 
 const TYPE_CONFIG: Record<string, { icon: ReactNode; color: string; label: string }> = {
   approval:   { icon: <CheckmarkOutline size={14} />, color: "text-green-400",   label: "Approval"      },
@@ -24,6 +25,7 @@ const TYPE_CONFIG: Record<string, { icon: ReactNode; color: string; label: strin
   arb:        { icon: <Calendar         size={14} />, color: "text-blue-400",    label: "ARB"           },
   submission: { icon: <DocumentAdd      size={14} />, color: "text-blue-400",    label: "Submission"    },
   deployment: { icon: <InProgress       size={14} />, color: "text-green-400",   label: "Deployment"    },
+  message:    { icon: <Chat             size={14} />, color: "text-blue-400",    label: "Message"       },
   system:     { icon: <IbmSecurity      size={14} />, color: "text-neutral-400", label: "System"        },
 };
 
@@ -31,17 +33,24 @@ const DEFAULT_CFG = TYPE_CONFIG.system;
 
 // ── Timestamp formatting ──────────────────────────────────────────────────────
 
-function formatTimestamp(ts: number): string {
-  const d = new Date(ts * 1000);
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffMin = Math.floor(diffMs / 60_000);
-  if (diffMin < 1)  return "Just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24)   return `Today, ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
-  if (diffH < 48)   return `Yesterday, ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+// The API returns an ISO timestamp (Postgres timestamptz); older callers passed epoch seconds.
+function toDate(ts: string | number): Date {
+  if (typeof ts === "number" || /^\d+(\.\d+)?$/.test(ts)) {
+    const n = Number(ts);
+    return new Date(n < 1e12 ? n * 1000 : n);
+  }
+  return new Date(ts);
+}
+
+// The real date and time the notification happened, in the viewer's own time zone ("30 Oct 2026, 4:44 PM").
+// Not "Today" / "Yesterday": those were worked out from hours elapsed, so late yesterday could read as today.
+function formatTimestamp(ts: string | number | null | undefined): string {
+  if (ts == null || ts === "") return "";
+  const d = toDate(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  const date = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${date}, ${time}`;
 }
 
 // ── Filters ───────────────────────────────────────────────────────────────────
@@ -53,7 +62,7 @@ const FILTER_FN: Record<FilterKey, (n: Notif) => boolean> = {
   unread:      (n) => !n.read,
   approvals:   (n) => n.type === "approval" || n.type === "submission" || n.type === "arb",
   assignments: (n) => n.type === "assignment",
-  updates:     (n) => n.type === "stage" || n.type === "deployment" || n.type === "system",
+  updates:     (n) => n.type === "stage" || n.type === "deployment" || n.type === "message" || n.type === "system",
 };
 
 const FILTERS: { key: FilterKey; label: string }[] = [
@@ -66,10 +75,11 @@ const FILTERS: { key: FilterKey; label: string }[] = [
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export function NotificationsPage() {
+export function NotificationsPage({ onOpen }: { onOpen?: (n: Notif) => void }) {
   const { data: notifs = [] } = useNotifications();
   const dismiss  = useDismissNotif();
   const clearAll = useClearAllNotifs();
+  const markRead = useMarkRead();
 
   const [filter, setFilter] = useState<FilterKey>("all");
 
@@ -134,7 +144,11 @@ export function NotificationsPage() {
             return (
               <div
                 key={n.id}
-                className={`flex items-start gap-3 p-4 rounded-xl border transition-colors ${
+                role={n.rr_id && onOpen ? "button" : undefined}
+                tabIndex={n.rr_id && onOpen ? 0 : undefined}
+                onClick={() => { if (n.rr_id && onOpen) { if (!n.read) markRead.mutate(n.id); onOpen(n); } }}
+                onKeyDown={(e) => { if (e.key === "Enter" && n.rr_id && onOpen) { if (!n.read) markRead.mutate(n.id); onOpen(n); } }}
+                className={`flex items-start gap-3 p-4 rounded-xl border transition-colors ${n.rr_id && onOpen ? "cursor-pointer hover:border-neutral-500 " : ""}${
                   n.read
                     ? "bg-neutral-950 border-neutral-800/50"
                     : "bg-neutral-900 border-neutral-700"
@@ -161,21 +175,22 @@ export function NotificationsPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mb-1.5">
-                    {n.rr_id && (
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-500 ${font}`}>
-                        {n.rr_id}
-                      </span>
-                    )}
                     <span className={`text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 ${cfg.color} ${font}`}>
                       {cfg.label}
                     </span>
                   </div>
                   <p className={`text-xs text-neutral-500 leading-relaxed ${font}`}>{n.description}</p>
+                  {n.rr_id && onOpen && n.type === "message" && (
+                    <p className={`text-[11px] text-blue-400 mt-1.5 ${font}`}>Click to open the RR and reply →</p>
+                  )}
+                  {n.rr_id && onOpen && /requires revision/i.test(n.title) && (
+                    <p className={`text-[11px] text-blue-400 mt-1.5 ${font}`}>Click to go to the flagged field →</p>
+                  )}
                 </div>
 
                 {/* Dismiss */}
                 <button
-                  onClick={() => dismiss.mutate(n.id)}
+                  onClick={(e) => { e.stopPropagation(); dismiss.mutate(n.id); }}
                   title="Dismiss"
                   className="flex-shrink-0 p-1.5 rounded-lg text-neutral-600 hover:text-red-400 hover:bg-neutral-800 transition-colors"
                 >

@@ -4,6 +4,7 @@ import { font, fontSemi } from "../../styles/tokens";
 import { KANBAN_STATUS_CONFIG, ModalFieldLabel as FieldLabel, ModalListEditor as ListEditor } from "../shared/FormPrimitives";
 import { todayLabel } from "../../../lib/helpers";
 import { useApprovalRequests, useCreateApprovalRequest } from "../../../hooks/useApprovalRequests";
+import { useRR } from "../../../hooks/useRRs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -117,10 +118,13 @@ function RetentionSection({
 
 function CreateApprovalModal({
   rrId,
+  rrLabel,
   onClose,
   onSubmit,
 }: {
   rrId: string;
+  /** The RR number people know it by; rrId is the internal id. */
+  rrLabel: string;
   onClose: () => void;
   onSubmit: (item: ApprovalRequest) => Promise<void>;
 }) {
@@ -192,7 +196,7 @@ function CreateApprovalModal({
             <div className="text-center">
               <p className={`text-neutral-50 text-base font-semibold ${fontSemi}`}>Approval request sent</p>
               <p className={`text-neutral-500 text-sm mt-1 ${font}`}>
-                "{submittedTitle}" has been added to {rrId} as Pending.
+                "{submittedTitle}" has been added to {rrLabel} as Pending.
               </p>
             </div>
             <button
@@ -208,7 +212,7 @@ function CreateApprovalModal({
             <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 shrink-0">
               <div>
                 <h2 className={`text-neutral-50 text-base font-semibold ${fontSemi}`}>Create New Approval</h2>
-                <p className={`text-neutral-500 text-xs mt-0.5 ${font}`}>For {rrId}</p>
+                <p className={`text-neutral-500 text-xs mt-0.5 ${font}`}>For {rrLabel}</p>
               </div>
               <button onClick={onClose} className="text-neutral-500 hover:text-neutral-300 transition-colors">
                 <Close size={18} />
@@ -352,6 +356,8 @@ function ApprovalCard({ item }: { item: ApprovalRequest }) {
 
 export function BusinessApprovalPage({ rrId }: { rrId: string }) {
   const { data = [] } = useApprovalRequests("business", rrId || undefined);
+  const { data: rrRecord } = useRR(rrId);
+  const rrLabel = rrRecord?.display_id ?? rrRecord?.title ?? "this RR";
   const approvals = data as unknown as ApprovalRequest[];
   const createMutation = useCreateApprovalRequest();
   const [query, setQuery] = useState("");
@@ -374,7 +380,7 @@ export function BusinessApprovalPage({ rrId }: { rrId: string }) {
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className={`text-neutral-50 text-2xl font-semibold ${fontSemi}`}>Business and Retention Approval</h1>
-          <p className={`text-neutral-400 text-sm mt-1 ${font}`}>{rrId} · Review and manage business and retention approvals</p>
+          <p className={`text-neutral-400 text-sm mt-1 ${font}`}>{rrLabel} · Review and manage business and retention approvals</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
@@ -432,6 +438,7 @@ export function BusinessApprovalPage({ rrId }: { rrId: string }) {
       {showModal && (
         <CreateApprovalModal
           rrId={rrId}
+          rrLabel={rrLabel}
           onClose={() => setShowModal(false)}
           onSubmit={async (item) => {
             await createMutation.mutateAsync({ type: "business", rr_id: rrId || undefined, ...item });

@@ -8,6 +8,7 @@ export const CREDENTIALS = [
   { username: "rr-team",    password: "team123", role: "RR Team" },
   { username: "privacy",    password: "priv123", role: "Privacy" },
   { username: "tops",       password: "tops123", role: "TOPs" },
+  { username: "data-engineer", password: "data123", role: "Data Engineer" },
   { username: "admin",      password: "admin123", role: "Super Admin" },
 ];
 

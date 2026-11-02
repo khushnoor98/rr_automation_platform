@@ -11,6 +11,7 @@ const DOC = { label: "RR Document" };
 const CRUMBS: Partial<Record<PageKey, BreadcrumbItem[]>> = {
   "rr-team-manager":           [{ label: "Management" }, { label: "RR Status" }],
   "release-pipeline":          [{ label: "Management" }, { label: "Release Pipeline" }],
+  "analytics":                 [{ label: "Management" }, { label: "Analytics" }],
   "rr-team":                   [D, { label: "RR Status" }],
   "rr-team-dashboard":         [T, { label: "RR Dashboard" }],
   "rr-dev-team":               [D, M, { label: "Task Manager" }],

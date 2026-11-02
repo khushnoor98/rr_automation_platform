@@ -31,6 +31,14 @@ import { font, fontSemi } from "../../styles/tokens";
 import { chatTurn, describeAgentError } from "../../../lib/rrAgentClient";
 import type { AssistantPage } from "../../../lib/rrAgentClient";
 import { useCreateApprovalRequest } from "../../../hooks/useApprovalRequests";
+import { useUploadAttachment, newSharedKey, formatBytes, ACCEPTED_EXTENSIONS } from "../../../hooks/useAttachments";
+import { useSendMessage } from "../../../hooks/useApprovals";
+import { previousValues } from "../../../lib/rrUndo";
+import { useRR, useUpdateRR } from "../../../hooks/useRRs";
+import { useARBs } from "../../../hooks/useRegistry";
+import { planFromChat } from "../../../lib/agentToRR";
+import type { ApplyState } from "./DraftCard";
+import { DraftFlow } from "./DraftFlow";
 
 // ─── Static option lists ────────────────────────────────────────────────────
 
@@ -43,21 +51,20 @@ const RR_CATEGORIES: SelectOption[] = [
 
 const BUSINESS_VERTICALS: SelectOption[] = [
   { value: "retail", label: "Retail" },
+  { value: "corporate", label: "Corporate" },
+  { value: "institutional", label: "Institutional" },
   { value: "wealth", label: "Wealth" },
-  { value: "cards", label: "Cards" },
-  { value: "lending", label: "Lending" },
-  { value: "payments", label: "Payments" },
   { value: "insurance", label: "Insurance" },
+  { value: "other", label: "Other" },
 ];
 
 const PLATFORMS: SelectOption[] = [
-  { value: "api", label: "API" },
   { value: "web", label: "Web" },
   { value: "mobile", label: "Mobile" },
-  { value: "batch", label: "Batch" },
-  { value: "databricks", label: "Databricks" },
-  { value: "snowflake", label: "Snowflake" },
-  { value: "kafka", label: "Kafka" },
+  { value: "api", label: "API" },
+  { value: "backend", label: "Backend" },
+  { value: "infrastructure", label: "Infrastructure" },
+  { value: "other", label: "Other" },
 ];
 
 const DEPLOYMENT_TYPES: SelectOption[] = [
@@ -264,6 +271,8 @@ interface ChatMessage {
   extracted?: ExtractedFields;
   page?: AssistantPage; // which page the extracted fields target
   filled?: boolean;
+  /** Whether (and how) this message's fields were saved to the RR itself. */
+  apply?: ApplyState;
   editing?: boolean;
   loading?: boolean;
   timestamp: string;
@@ -291,7 +300,9 @@ const PANE_LABELS: Record<PaneId, string> = {
 };
 
 // Guided workflow stages, in order. Which one is current is derived from state.
-const STAGES = ["Approvals", "Identifiers", "RR Form", "RR Doc"] as const;
+// Same order as the real process: link identifiers, fill and submit the form, then the document (which is where
+// source and impact approvals are raised, as proof for checklist items 14 and 29).
+const STAGES = ["Identifiers", "RR Form", "RR Doc"] as const;
 
 interface PersistedState {
   threadId: string;
@@ -300,6 +311,7 @@ interface PersistedState {
   aiFilled: string[];
   activePage: PaneId;
   sentApprovals: string[]; // source tables/paths already requested via the assistant
+  draftAt?: number | null; // where in the thread the AI draft sits
 }
 
 const STORE_PREFIX = "rr_assistant_state";
@@ -309,25 +321,18 @@ function storeKey(rrId: string) {
   return `${STORE_PREFIX}:${rrId}`;
 }
 
-function greetingMessage(rrId: string): ChatMessage {
-  return {
-    id: uid(),
-    role: "assistant",
-    text: `This thread is scoped to ${rrId} — everything we draft here stays with it. I'll guide you step by step: approvals first, then identifiers, the RR Form, and the RR Document. To start: which source tables or paths does your release read from? I'll raise the Source Approval requests for you.`,
-    timestamp: now(),
-  };
+// The opening message depends on where the RR is, so it is chosen when shown, not when the thread was created:
+// a draft is walked through its setup, a submitted RR is just edited.
+const GREETING_PREFIX = "This thread is scoped to this RR";
+function greetingText(rrStatus?: string): string {
+  const base = `${GREETING_PREFIX}. Everything we draft here stays with it. `;
+  return rrStatus && rrStatus !== "draft"
+    ? `${base}This RR is already submitted, so tell me what to change (for example "change the ETA to 2027-12-15") and I'll update it.`
+    : `${base}Tell me what to change, or paste a description of the release and I'll draft the RR Form for you card by card. For a new RR I'll guide you step by step: identifiers, the RR Form, then the RR Document (that's where source and impact approvals come in). To start, link your use case and ARB in the card below. I never make those numbers up.`;
 }
 
-/**
- * Flat snapshot of everything the drafting assistant has filled for one RR —
- * consumed by the reviewer-side ValidationAssistantView to audit that RR.
- */
-export function loadAssistantSnapshot(rrId: string): Record<string, string> {
-  const state = loadState(rrId);
-  return {
-    ...Object.fromEntries(EXTRACTABLE_KEYS.map((k) => [k, state.fields[k] ?? ""])),
-    sourceApprovalsRequested: state.sentApprovals.join(", "),
-  };
+function greetingMessage(_rrId: string): ChatMessage {
+  return { id: uid(), role: "assistant", text: greetingText(), timestamp: now() };
 }
 
 function loadState(rrId: string): PersistedState {
@@ -418,11 +423,15 @@ function fieldInputClass(aiFilled?: boolean) {
 function ExtractedCard({
   message,
   onFill,
+  onApply,
+  onUndo,
   onToggleEdit,
   onEditValue,
 }: {
   message: ChatMessage;
   onFill: (id: string) => void;
+  onApply: (id: string) => void;
+  onUndo: (id: string) => void;
   onToggleEdit: (id: string) => void;
   onEditValue: (id: string, key: keyof ExtractedFields, value: string) => void;
 }) {
@@ -484,6 +493,25 @@ function ExtractedCard({
         })}
       </div>
 
+      {message.apply && message.apply.status !== "saving" && (
+        <div className="px-3.5 py-2 border-t border-neutral-800 text-[11px] space-y-1">
+          {message.apply.error && <p className="text-red-400">Couldn't save: {message.apply.error}</p>}
+          {message.apply.saved.length > 0 && !message.apply.error && (
+            <p className="text-green-400">Saved to the RR: {message.apply.saved.map((s) => `${s.label} = ${s.value}`).join(" · ")}</p>
+          )}
+          {message.apply.skipped.map((s) => (
+            <p key={s.label} className="text-amber-400">Not saved: {s.label}. {s.reason}</p>
+          ))}
+          {message.apply.undone && <p className="text-neutral-400">Undone: those fields are back to what they were before this change.</p>}
+          {message.apply.undoError && <p className="text-red-400">Couldn't undo: {message.apply.undoError}</p>}
+          {message.apply.saved.length > 0 && !message.apply.error && !message.apply.undone && message.apply.prev && (
+            <button onClick={() => onUndo(message.id)} className={`mt-1 px-2.5 py-1 rounded-md border border-neutral-700 text-neutral-300 hover:text-red-300 hover:border-red-900 transition-colors ${font}`}>
+              Undo this change
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center gap-2 px-3 py-2.5 border-t border-neutral-800 bg-neutral-900/40">
         <button
           onClick={() => onFill(message.id)}
@@ -500,6 +528,15 @@ function ExtractedCard({
                   ? "Fill identifiers"
                   : "Fill form"}
         </button>
+        {(message.page === "rr-form" || message.page === "identifiers") && (
+          <button
+            onClick={() => onApply(message.id)}
+            disabled={message.apply?.status === "saving"}
+            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] text-blue-300 border border-blue-500/40 hover:bg-blue-500/10 disabled:opacity-50 transition-colors ${font}`}
+          >
+            {message.apply?.status === "saving" ? "Saving…" : message.apply?.status === "saved" && !message.apply.undone ? "Apply again" : "Apply to RR"}
+          </button>
+        )}
         <button
           onClick={() => onToggleEdit(message.id)}
           className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] text-neutral-300 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 transition-colors ${font}`}
@@ -516,6 +553,8 @@ function ExtractedCard({
 
 interface RRMeta {
   rrId: string;
+  /** The RR number people know it by (RR-2026-012); rrId is the internal id. */
+  rrLabel?: string;
   rrTitle?: string;
   rrStatus?: string;
   rrType?: string;
@@ -525,21 +564,30 @@ function AssistantPanel({
   messages,
   onSend,
   onFill,
+  onApply,
+  onUndo,
   onToggleEdit,
   onEditValue,
   onReset,
   wide,
   stage,
   rrId,
+  rrLabel,
   rrTitle,
   rrStatus,
   rrType,
   progressLabel,
   onSwitchRR,
+  extra,
+  extraAt,
+  setup,
+  draftSlotRef,
 }: {
   messages: ChatMessage[];
   onSend: (text: string) => void | Promise<void>;
   onFill: (id: string) => void;
+  onApply: (id: string) => void;
+  onUndo: (id: string) => void;
   onToggleEdit: (id: string) => void;
   onEditValue: (id: string, key: keyof ExtractedFields, value: string) => void;
   onReset: () => void;
@@ -547,8 +595,32 @@ function AssistantPanel({
   stage: number;
   progressLabel: string;
   onSwitchRR?: () => void;
+  /** The AI draft flow, rendered in the thread after the first `extraAt` messages (default: at the end); `open` is the composer's draft toggle. */
+  extra?: React.ReactNode;
+  extraAt?: number | null;
+  /** Cards the assistant asks the user to fill (link the use case and ARB, team and setup), shown right under its greeting. */
+  setup?: React.ReactNode;
+  /** Where the AI draft shows its Discard control: next to the progress label in the top bar. */
+  draftSlotRef?: (el: HTMLSpanElement | null) => void;
 } & RRMeta) {
   const [draft, setDraft] = useState("");
+  // A document shared here is saved against the RR in the database (not just in this thread), so the RR Team,
+  // Privacy and TOPs can open it from the Files tab, and a note goes into the RR's shared chat.
+  const upload = useUploadAttachment(rrId);
+  const sendShared = useSendMessage();
+  const picker = useRef<HTMLInputElement>(null);
+  const [fileNote, setFileNote] = useState<{ ok: boolean; text: string } | null>(null);
+  function share(file?: File) {
+    if (!file) return;
+    setFileNote(null);
+    upload.mutate({ fieldKey: newSharedKey(), file }, {
+      onSuccess: (att) => {
+        setFileNote({ ok: true, text: `Saved ${att.file_name} (${formatBytes(att.size_bytes)}) to this RR. Reviewers can open it under Files.` });
+        sendShared.mutate({ rrId, stageId: "rr-team", fromRole: "you", text: `📎 Shared a document: ${att.file_name} (open it under Files)` });
+      },
+      onError: (e) => setFileNote({ ok: false, text: (e as Error).message }),
+    });
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -561,6 +633,33 @@ function AssistantPanel({
     setDraft("");
   }
 
+  const renderMessage = (m: ChatMessage) => (
+          <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
+            <div className={`flex items-start gap-2 ${wide ? "max-w-[75%]" : "max-w-[300px]"} ${m.role === "user" ? "flex-row-reverse" : ""}`}>
+              {m.role === "assistant" && (
+                <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                  <Ai size={12} className="text-white" />
+                </div>
+              )}
+              <div
+                className={`min-w-0 rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed break-words ${font} ${
+                  m.role === "user"
+                    ? "bg-blue-600 text-white rounded-tr-sm"
+                    : "bg-neutral-900 text-neutral-200 border border-neutral-800 rounded-tl-sm"
+                } ${m.loading ? "opacity-60 animate-pulse" : ""}`}
+              >
+                {m.role === "assistant" && m.text?.startsWith(GREETING_PREFIX) ? greetingText(rrStatus) : m.text}
+                {m.extracted && hasAnyField(m.extracted) && (
+                  <ExtractedCard message={m} onFill={onFill} onApply={onApply} onUndo={onUndo} onToggleEdit={onToggleEdit} onEditValue={onEditValue} />
+                )}
+              </div>
+            </div>
+            <span className="text-[10px] text-neutral-600 mt-1 px-1">{m.timestamp}</span>
+          </div>
+  );
+  // the draft sits where it was started, so later messages land below it
+  const splitAt = extra && extraAt != null ? Math.min(extraAt, messages.length) : messages.length;
+
   return (
     <div
       className={`shrink-0 bg-neutral-950 flex flex-col h-full ${
@@ -569,8 +668,11 @@ function AssistantPanel({
     >
       {/* ── RR context bar — this thread belongs to one RR ── */}
       <div className="flex items-center gap-2.5 px-4 py-3 border-b border-neutral-800 bg-blue-500/[0.04] shrink-0 min-w-0">
-        <span className={`text-[12px] ${fontSemi} text-blue-300 bg-blue-500/10 border border-blue-500/35 rounded-md px-2 py-1 shrink-0 tracking-wide`}>
-          {rrId}
+        <span
+          title={rrLabel ? undefined : `Internal id ${rrId}. The RR number is issued once the RR Team passes the release form.`}
+          className={`text-[12px] ${fontSemi} text-blue-300 bg-blue-500/10 border border-blue-500/35 rounded-md px-2 py-1 shrink-0 tracking-wide`}
+        >
+          {rrLabel ?? "No RR number yet"}
         </span>
         {rrTitle && (
           <span className={`text-[13px] text-neutral-200 font-medium truncate ${font} ${wide ? "max-w-[380px]" : "max-w-[120px]"}`}>
@@ -589,6 +691,7 @@ function AssistantPanel({
         )}
         <div className="flex-1" />
         {wide && <span className="text-[12px] text-neutral-500 shrink-0">{progressLabel}</span>}
+        <span ref={draftSlotRef} className="relative shrink-0 flex items-center" />
         {onSwitchRR && (
           <button
             onClick={onSwitchRR}
@@ -629,30 +732,11 @@ function AssistantPanel({
 
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
-        {messages.map((m) => (
-          <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
-            <div className={`flex items-start gap-2 ${wide ? "max-w-[75%]" : "max-w-[300px]"} ${m.role === "user" ? "flex-row-reverse" : ""}`}>
-              {m.role === "assistant" && (
-                <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center shrink-0 mt-0.5">
-                  <Ai size={12} className="text-white" />
-                </div>
-              )}
-              <div
-                className={`min-w-0 rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed break-words ${font} ${
-                  m.role === "user"
-                    ? "bg-blue-600 text-white rounded-tr-sm"
-                    : "bg-neutral-900 text-neutral-200 border border-neutral-800 rounded-tl-sm"
-                } ${m.loading ? "opacity-60 animate-pulse" : ""}`}
-              >
-                {m.text}
-                {m.extracted && hasAnyField(m.extracted) && (
-                  <ExtractedCard message={m} onFill={onFill} onToggleEdit={onToggleEdit} onEditValue={onEditValue} />
-                )}
-              </div>
-            </div>
-            <span className="text-[10px] text-neutral-600 mt-1 px-1">{m.timestamp}</span>
-          </div>
-        ))}
+        {messages.slice(0, Math.min(1, splitAt)).map(renderMessage)}
+        {setup}
+        {messages.slice(Math.min(1, splitAt), splitAt).map(renderMessage)}
+        {extra}
+        {messages.slice(splitAt).map(renderMessage)}
       </div>
 
       {/* Composer */}
@@ -660,7 +744,7 @@ function AssistantPanel({
         <textarea
           className={`w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2.5 text-[13px] text-neutral-50 placeholder:text-neutral-600 outline-none focus:border-neutral-600 transition-colors resize-none ${font}`}
           rows={2}
-          placeholder={`Message the assistant about ${rrId}…`}
+          placeholder={`Message the assistant about ${rrLabel ?? "this RR"}…`}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -670,10 +754,14 @@ function AssistantPanel({
             }
           }}
         />
+        {fileNote && <p className={`mt-2 text-[11px] ${fileNote.ok ? "text-green-400" : "text-red-400"} ${font}`}>{fileNote.text}</p>}
         <div className="flex items-center justify-between mt-2">
           <div className="flex items-center gap-3 text-neutral-600">
             <ImageIcon size={16} className="hover:text-neutral-300 cursor-pointer transition-colors" />
-            <Attachment size={16} className="hover:text-neutral-300 cursor-pointer transition-colors" />
+            <input ref={picker} type="file" accept={ACCEPTED_EXTENSIONS.map((e) => `.${e}`).join(",")} className="hidden" onChange={(e) => { share(e.target.files?.[0]); e.target.value = ""; }} />
+            <button type="button" onClick={() => picker.current?.click()} disabled={upload.isPending} title="Share a document with this RR (saved for reviewers)" className="hover:text-neutral-300 transition-colors disabled:opacity-40">
+              <Attachment size={16} className={upload.isPending ? "animate-pulse" : ""} />
+            </button>
             <Microphone size={16} className="hover:text-neutral-300 cursor-pointer transition-colors" />
           </div>
           <button
@@ -696,13 +784,22 @@ function AssistantPanel({
 export function FormAssistantView({
   chatOnly,
   rrId,
+  rrLabel,
   rrTitle,
   rrStatus,
   rrType,
   onSwitchRR,
+  setup,
+  identifiersLinked,
+  stillNeeded,
 }: {
   chatOnly?: boolean;
+  /** What the submit check still lacks (from /rrs/:id/gate), so the assistant can say what comes next. */
+  stillNeeded?: string[];
   onSwitchRR?: () => void;
+  setup?: React.ReactNode;
+  /** The RR has its use case (and, for a Normal RR, its ARB) linked in the registry. */
+  identifiersLinked?: boolean;
 } & RRMeta) {
   // Initial state comes from this RR's localStorage store so the conversation,
   // filled fields, and agent thread survive view switches, navigation, and
@@ -737,10 +834,49 @@ export function FormAssistantView({
   // Chat state
   const [messages, setMessages] = useState<ChatMessage[]>(initial.messages);
 
-  // Source approvals already requested through the assistant (Stage 1 progress)
+  // Source approvals already requested through the assistant (kept so the agent does not re-request them)
+  // where in the conversation the AI draft was started (null until it is)
+  const [draftAt, setDraftAt] = useState<number | null>(initial.draftAt ?? null);
+  // Set when the user sends a description of the release: the draft flow starts from it.
+  const [draftRequest, setDraftRequest] = useState<{ n: number; text: string } | null>(null);
+  // bumped to remount the draft component with nothing saved (clearing the conversation)
+  const [draftEpoch, setDraftEpoch] = useState(0);
+  const [draftSlot, setDraftSlot] = useState<HTMLElement | null>(null);
+
   const [sentApprovals, setSentApprovals] = useState<string[]>(initial.sentApprovals);
 
   const createApproval = useCreateApprovalRequest();
+  const { data: savedRR } = useRR(rrId);
+  const { data: arbs = [] } = useARBs();
+  const updateRR = useUpdateRR();
+
+  // The RR itself is the source of truth: whatever it already holds (saved from a draft, the RR Form or
+  // an earlier Apply) fills the fields this conversation has not set, so the progress count is honest and
+  // the agent is not asked to collect what is already there. Values the user typed here are never replaced.
+  const savedFields: Record<string, string> = {
+    title: savedRR && savedRR.title !== "Untitled RR" ? savedRR.title : "",
+    businessVertical: savedRR?.business_vertical ?? "",
+    platform: savedRR?.platform ?? "",
+    deploymentType: savedRR?.deployment_type ?? "",
+    eta: savedRR?.eta ?? "",
+    featureId: savedRR?.feature_id ?? "",
+    userStoryId: savedRR?.user_story_id ?? "",
+    useCase: savedRR?.use_case_number ?? "",
+    arbNumber: savedRR?.arb_number ?? "",
+    useCaseSummary: savedRR?.use_cases?.[0]?.description ?? "",
+  };
+  const savedFieldsKey = JSON.stringify(savedFields);
+  useEffect(() => {
+    setFields((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const [k, v] of Object.entries(savedFields)) {
+        if (v && !(prev[k] ?? "").trim()) { next[k] = v; changed = true; }
+      }
+      return changed ? next : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedFieldsKey]);
 
   // Write-through persistence, keyed by RR
   useEffect(() => {
@@ -751,16 +887,16 @@ export function FormAssistantView({
       aiFilled: [...aiFilled],
       activePage,
       sentApprovals,
+      draftAt,
     };
     localStorage.setItem(storeKey(rrId), JSON.stringify(state));
-  }, [messages, fields, aiFilled, activePage, sentApprovals, rrId]);
+  }, [messages, fields, aiFilled, activePage, sentApprovals, draftAt, rrId]);
 
   const REQUIRED_FORM_KEYS: (keyof ExtractedFields)[] = [
     "title",
     "businessVertical",
     "platform",
     "deploymentType",
-    "priority",
     "eta",
     "useCaseSummary",
   ];
@@ -769,17 +905,65 @@ export function FormAssistantView({
   const progressLabel = `Form ${filledRequired} / ${REQUIRED_FORM_KEYS.length} fields`;
 
   // First incomplete stage: Approvals → Identifiers → RR Form → RR Doc
-  const currentStage =
-    sentApprovals.length === 0 ? 0 : !f("userStoryId").trim() ? 1 : !requiredFormFilled ? 2 : 3;
+  // An RR that has left draft is already past approvals, identifiers and the form: the user is editing it.
+  const submitted = !!rrStatus && rrStatus !== "draft";
+  const currentStage = submitted
+    ? 2
+    : !identifiersLinked ? 0 : !requiredFormFilled ? 1 : 2;
+
+  // The cards fold quietly, so say what comes next when each one is completed (not on first load).
+  const prevLinked = useRef(identifiersLinked);
+  const setupPending = stillNeeded?.some((m) => /area path|iteration|developer|lead|pdm/i.test(m));
+  const prevSetupPending = useRef(setupPending);
+  useEffect(() => {
+    const say = (text: string) => setMessages((m) => [...m, { id: uid(), role: "assistant", text, timestamp: now() }]);
+    if (prevLinked.current === false && identifiersLinked === true) {
+      say("Use case and ARB are linked. Next is the RR Form: tell me about the release (what it does, deployment type, platform, ETA) and I'll fill it in, or just paste a short description of the release here and I'll draft the form for you card by card. The Team and setup card below still needs your area path, iteration and team.");
+    }
+    prevLinked.current = identifiersLinked;
+    if (prevSetupPending.current === true && setupPending === false) {
+      say(stillNeeded && stillNeeded.length
+        ? `Team and setup are saved. Still needed before you can submit: ${stillNeeded.join(", ")}. Tell me about the release and I'll fill those in, or paste a short description of the release here and I'll draft it card by card.`
+        : "Team and setup are saved and the submit check is satisfied. Review the RR Form, then press Submit to RR Team there.");
+    }
+    prevSetupPending.current = setupPending;
+  }, [identifiersLinked, setupPending]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // After a discard the brief is still in the thread with nothing under it, so say how to draft again.
+  function afterDiscard() {
+    setDraftAt(null);
+    setDraftRequest(null);
+    setMessages((m) => [...m, {
+      id: uid(), role: "assistant", timestamp: now(),
+      text: "Draft discarded. To draft again, send a description of the release (the same one is fine), or start a message with \"draft\".",
+    }]);
+  }
+
+  // what the user already told the assistant, so a draft started later does not begin from nothing
+  const chatContext = messages.filter((m) => m.role === "user" && m.text).slice(-12).map((m) => m.text).join("\n");
 
   function handleReset() {
     threadIdRef.current = crypto.randomUUID();
     setMessages([greetingMessage(rrId)]);
+    try { localStorage.removeItem(`rr_assistant_draft:${rrId}`); } catch { /* nothing to remove */ }
+    setDraftAt(null);
+    setDraftRequest(null);
+    setDraftEpoch((n) => n + 1);
     // Field values are kept — clearing the chat shouldn't wipe the user's work
   }
 
   async function handleSend(text: string) {
     const userMsg: ChatMessage = { id: uid(), role: "user", text, timestamp: now() };
+
+    // A description of the release (or "draft …") on an RR that has not been submitted: draft the form from it,
+    // card by card, instead of a single chat reply. Short messages and edits to a submitted RR stay plain chat.
+    const isBrief = text.trim().split(/\s+/).length >= 18 || /^\s*(re)?draft\b/i.test(text);
+    if (!submitted && isBrief && (draftAt == null || /^\s*(re)?draft\b/i.test(text))) {
+      setMessages((m) => [...m, userMsg]);
+      setDraftAt(messages.length + 1);
+      setDraftRequest({ n: Date.now(), text });
+      return;
+    }
     const thinkingId = uid();
     const thinkingMsg: ChatMessage = {
       id: thinkingId,
@@ -802,6 +986,8 @@ export function FormAssistantView({
         ...Object.fromEntries(EXTRACTABLE_KEYS.map((k) => [k, f(k)])),
         sourceApprovalsRequested: sentApprovals.join(", "),
         currentStage: STAGES[currentStage],
+        rrStatus: rrStatus ?? "",
+        identifiersLinked: identifiersLinked ? "yes" : "no",
         rrId,
       };
       const turn = await chatTurn(threadIdRef.current, history, snapshot, activePage);
@@ -844,6 +1030,7 @@ export function FormAssistantView({
         createApproval.mutate(
           {
             type: "source",
+            rr_id: rrId,   // without it the request never reaches this RR's document
             path,
             owner: "Unknown",
             status: "Pending",
@@ -890,6 +1077,42 @@ export function FormAssistantView({
     setMessages((msgs) => msgs.map((m) => (m.id === id ? { ...m, filled: true, editing: false } : m)));
   }
 
+  // Saves what the chat extracted into the real RR, through the same PATCH the forms use.
+  function handleApply(id: string) {
+    const msg = messages.find((m) => m.id === id);
+    if (!msg?.extracted) return;
+    const setApply = (apply: ApplyState) => setMessages((msgs) => msgs.map((m) => (m.id === id ? { ...m, apply } : m)));
+    const plan = planFromChat(msg.page, msg.extracted as Record<string, string | undefined>, {
+      brief: messages.filter((m) => m.role === "user").map((m) => m.text ?? "").join("\n"),
+      existingUseCases: (savedRR?.use_cases ?? []).map((u) => u.description),
+      knownArbs: arbs.map((a) => a.arb_number),
+    });
+    if (Object.keys(plan.patch).length === 0) {
+      setApply({ status: "saved", saved: [], skipped: plan.skipped.length ? plan.skipped : [{ label: "Nothing", reason: "none of these fields can be saved to the RR yet" }] });
+      return;
+    }
+    // what these fields hold now, kept so the change can be undone; a second Apply keeps the first (original) values
+    const prev = { ...previousValues(savedRR, Object.keys(plan.patch)), ...(msg.apply?.undone ? {} : msg.apply?.prev ?? {}) };
+    setApply({ status: "saving", saved: [], skipped: [] });
+    updateRR.mutate({ id: rrId, ...plan.patch } as Parameters<typeof updateRR.mutate>[0], {
+      onSuccess: () => setApply({ status: "saved", saved: plan.saved, skipped: plan.skipped, prev }),
+      onError: (err) => setApply({ status: "error", saved: [], skipped: plan.skipped, error: (err as Error).message }),
+    });
+  }
+
+  // Puts the fields a chat change touched back to what they held before it.
+  function handleUndo(id: string) {
+    const msg = messages.find((m) => m.id === id);
+    const prev = msg?.apply?.prev;
+    if (!msg?.apply || !prev || Object.keys(prev).length === 0) return;
+    const keep = msg.apply;
+    const setApply = (apply: ApplyState) => setMessages((msgs) => msgs.map((m) => (m.id === id ? { ...m, apply } : m)));
+    updateRR.mutate({ id: rrId, ...prev } as Parameters<typeof updateRR.mutate>[0], {
+      onSuccess: () => setApply({ status: "saved", saved: [], skipped: [], undone: true }),
+      onError: (err) => setApply({ ...keep, undoError: (err as Error).message }),
+    });
+  }
+
   function handleToggleEdit(id: string) {
     setMessages((msgs) => msgs.map((m) => (m.id === id ? { ...m, editing: !m.editing } : m)));
   }
@@ -906,8 +1129,13 @@ export function FormAssistantView({
       <div className={`flex-1 flex overflow-hidden bg-black ${font}`}>
         <AssistantPanel
           wide
+          setup={setup}
+          draftSlotRef={setDraftSlot}
+          extra={<DraftFlow key={draftEpoch} rrId={rrId} wide controlsSlot={draftSlot} chatContext={chatContext} request={draftRequest} onDiscard={afterDiscard} />}
+          extraAt={draftAt}
           stage={currentStage}
           rrId={rrId}
+          rrLabel={rrLabel}
           rrTitle={rrTitle}
           rrStatus={rrStatus}
           rrType={rrType}
@@ -916,6 +1144,8 @@ export function FormAssistantView({
           messages={messages}
           onSend={handleSend}
           onFill={handleFill}
+          onApply={handleApply}
+          onUndo={handleUndo}
           onToggleEdit={handleToggleEdit}
           onEditValue={handleEditValue}
           onReset={handleReset}
@@ -1288,8 +1518,13 @@ export function FormAssistantView({
 
       {/* ── Assistant panel ── */}
       <AssistantPanel
+        setup={setup}
+        draftSlotRef={setDraftSlot}
+        extra={<DraftFlow key={draftEpoch} rrId={rrId} controlsSlot={draftSlot} chatContext={chatContext} request={draftRequest} onDiscard={afterDiscard} />}
+        extraAt={draftAt}
         stage={currentStage}
         rrId={rrId}
+        rrLabel={rrLabel}
         rrTitle={rrTitle}
         rrStatus={rrStatus}
         rrType={rrType}
@@ -1298,6 +1533,8 @@ export function FormAssistantView({
         messages={messages}
         onSend={handleSend}
         onFill={handleFill}
+        onApply={handleApply}
+        onUndo={handleUndo}
         onToggleEdit={handleToggleEdit}
         onEditValue={handleEditValue}
         onReset={handleReset}

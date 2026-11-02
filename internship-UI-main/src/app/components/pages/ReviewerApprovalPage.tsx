@@ -18,6 +18,9 @@ import { nowTime, humanize } from "../../../lib/helpers";
 import type { TopsDeploymentInfo } from "./RRApprovalTypes";
 import { usePatchStage, useSendMessage, useChatMessages, useApprovalStages, stageStatusToApproval } from "../../../hooks/useApprovals";
 import { useRR } from "../../../hooks/useRRs";
+import { PreviousRoundPanel } from "./PreviousRoundPanel";
+import { useTopsInfo, useUpdateTopsInfo } from "../../../hooks/useTopsInfo";
+import { previousRound, snapshotOf } from "./RevisionTypes";
 import { STAGES } from "./RRApprovalTypes";
 import type { ChatMessage } from "./RRApprovalTypes";
 
@@ -221,8 +224,8 @@ function ReviewerChatBox({
             </div>
           )
         )}
-        {/* TOPs deployment fields — shown only after TOPs has approved */}
-        {decision === "approved" && topsDraft && topsSaved && onTopsInfoChange && onTopsSave && (
+        {/* TOPs deployment fields — always available to TOPs, saved to the RR */}
+        {topsDraft && topsSaved && onTopsInfoChange && onTopsSave && (
           <TopsFieldsCard
             draft={topsDraft}
             saved={topsSaved}
@@ -242,7 +245,9 @@ function ReviewerChatBox({
             <button
               type="button"
               onClick={() => onDecide("approved")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-green-900/30 hover:bg-green-900/50 border border-green-700/50 text-green-300 transition-colors ${fontSemi}`}
+              disabled={flagCount > 0}
+              title={flagCount > 0 ? "Fields are flagged: request a revision, or remove the flags first" : undefined}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-green-900/30 hover:bg-green-900/50 border border-green-700/50 text-green-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${fontSemi}`}
             >
               <CheckmarkFilled size={12} />
               Approve
@@ -555,6 +560,20 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
   const isTops = reviewer?.initials === "TP";
   const [topsDraft, setTopsDraft] = useState<TopsDeploymentInfo>(EMPTY_TOPS);
   const [topsSaved, setTopsSaved] = useState<TopsDeploymentInfo>(EMPTY_TOPS);
+  const { data: serverTops } = useTopsInfo(isTops ? rrId ?? "" : "");
+  const updateTops = useUpdateTopsInfo();
+  // start from what is already saved for this RR
+  useEffect(() => {
+    if (!serverTops) return;
+    const saved: TopsDeploymentInfo = {
+      crNumber: serverTops.cr_number ?? "",
+      crExecutor: serverTops.cr_executor ?? "",
+      crPresentationDate: serverTops.cr_presentation_date ?? "",
+      plannedDeployment: serverTops.planned_deployment ?? "",
+    };
+    setTopsDraft(saved);
+    setTopsSaved(saved);
+  }, [serverTops?.cr_number, serverTops?.cr_executor, serverTops?.cr_presentation_date, serverTops?.planned_deployment]);
 
   const { data: currentRR } = useRR(rrId ?? "");
   const patchStage  = usePatchStage();
@@ -571,6 +590,15 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
   // Derive stageId from reviewer initials (matches DEFAULT_STAGES on the backend)
   const stageId = reviewer?.initials === "PR" ? "privacy" : reviewer?.initials === "TP" ? "tops" : "rr-team";
 
+  // The decision is what the server holds for this stage, not just what was clicked in this visit: reopening an RR that
+  // was already approved (or sent back) must show that, or the reviewer sees "Awaiting decision" and decides twice.
+  const savedStatus = serverStages?.find((s) => s.stage_id === stageId)?.status;
+  useEffect(() => {
+    const fromServer: Record<string, ReviewDecision> = { approved: "approved", revise: "revision", rejected: "rejected", reviewing: "pending", pending: "pending" };
+    const next = savedStatus ? fromServer[savedStatus] : undefined;
+    if (next) setDecision(next);
+  }, [savedStatus]);
+
   // Build a status map for all stages, overriding own stage with local decision
   const decisionToStatus: Record<ReviewDecision, string> = {
     pending: "reviewing", approved: "approved", revision: "revise", rejected: "rejected",
@@ -579,6 +607,12 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
     (serverStages ?? []).map((s) => [s.stage_id, stageStatusToApproval(s.status)])
   );
   allStatuses[stageId] = decisionToStatus[decision];
+
+  // An RR that came back after a send-back: the stage is under review again and still carries the earlier flags.
+  const ownStage = currentRR?.stages.find((s) => s.stage_id === stageId);
+  const round = ownStage?.status === "reviewing"
+    ? previousRound(ownStage.flags ?? {}, ownStage.responses ?? {}, currentRR as unknown as Record<string, unknown>)
+    : [];
 
   function handleSend(text: string) {
     setMessages((m) => [...m, { id: crypto.randomUUID(), from: "reviewer", text, timestamp: nowTime() }]);
@@ -602,7 +636,7 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
       const backendStatus = d === "approved" ? "approved" : d === "pending" ? "reviewing" : "revise";
       patchStage.mutate({
         rrId, stageId, status: backendStatus,
-        ...(d === "revision" && flags ? { flags } : {}),
+        ...(d === "revision" && flags ? { flags, snapshot: snapshotOf(flags, currentRR as unknown as Record<string, unknown>) } : {}),
       });
     }
   }
@@ -622,8 +656,22 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
         timestamp: nowTime(),
       }));
     if (autoMsgs.length) setMessages((m) => [...m, ...autoMsgs]);
-    setTopsSaved({ ...topsDraft });
-  }, [topsDraft, topsSaved]);
+    if (!rrId) { setTopsSaved({ ...topsDraft }); return; }
+    updateTops.mutate(
+      {
+        rrId,
+        cr_number: topsDraft.crNumber,
+        cr_executor: topsDraft.crExecutor,
+        cr_presentation_date: topsDraft.crPresentationDate,
+        planned_deployment: topsDraft.plannedDeployment,
+      },
+      {
+        onSuccess: () => setTopsSaved({ ...topsDraft }),
+        // e.g. the CR number was already issued to another RR: say so in the chat, keep the edit
+        onError: (err) => setMessages((m) => [...m, { id: crypto.randomUUID(), from: "reviewer" as const, text: `[Automated] Not saved: ${(err as Error).message}`, timestamp: nowTime() }]),
+      },
+    );
+  }, [topsDraft, topsSaved, rrId, updateTops]);
 
   return (
     <div className="flex-1 h-full overflow-hidden bg-[#000000] flex flex-col">
@@ -647,6 +695,8 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
       {/* Body */}
       <div className="flex-1 flex overflow-hidden">
         <ReviewerSummaryPanel decision={decision} flagCount={flagCount} flags={flags} reviewer={reviewer} rrId={rrId} rrDisplayId={currentRR?.display_id ?? undefined} submitter={currentRR?.created_by ?? undefined} rrTitle={currentRR?.title ?? undefined} />
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <PreviousRoundPanel items={round} />
         <ReviewerChatBox
           messages={messages}
           decision={decision}
@@ -659,6 +709,7 @@ export function ReviewerApprovalPage({ flagCount = 0, flags, reviewer, onRevise,
           onTopsInfoChange={isTops ? handleTopsInfoChange : undefined}
           onTopsSave={isTops ? handleTopsSave : undefined}
         />
+        </div>
       </div>
     </div>
   );

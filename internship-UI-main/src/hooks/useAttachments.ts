@@ -13,6 +13,11 @@ export interface Attachment {
   uploaded_by_name: string;
 }
 
+// A document shared in a chat is stored like any attachment, under a key of its own (one file per key), so
+// sharing a second file never replaces the first and the RR Document's field attachments are left alone.
+export const newSharedKey = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+export const isSharedKey = (key: string) => key.startsWith("chat-");
+
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 export const ACCEPTED_EXTENSIONS = ["png", "jpg", "jpeg", "pdf", "txt", "csv", "eml", "msg"];
 

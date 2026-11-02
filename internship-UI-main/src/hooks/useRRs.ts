@@ -42,7 +42,7 @@ export interface ServerRR {
   platform?: string | null;
   use_cases: { id: string; description: string }[];
   members: { developers: string[]; leads: string[]; pdms: string[] };
-  stages: Array<{ stage_id: string; status: string; updated_at: number | null; updated_by: string | null; flags?: Record<string, string> }>;
+  stages: Array<{ stage_id: string; status: string; updated_at: number | null; updated_by: string | null; flags?: Record<string, string>; responses?: Record<string, string>; snapshot?: Record<string, string> }>;
   tops_info: { cr_number: string; cr_executor: string; cr_presentation_date: string; planned_deployment: string } | null;
   eta_change_reason?: string | null;
   parent_rr_id?: string | null;
@@ -100,6 +100,16 @@ type UpdateRRInput = { id: string } & Omit<
   child_task_links?: { workItemId: string; comment?: string }[];
 };
 
+/** What is still missing before the RR can be submitted (the server's own submit check). */
+export function useRRGate(id: string) {
+  return useQuery<{ submitted: boolean; missing: string[] }>({
+    queryKey: ["rrs", id, "gate"],
+    queryFn: () => apiFetch(`/rrs/${id}/gate`),
+    enabled: !!id,
+    staleTime: 0,
+  });
+}
+
 export function useUpdateRR() {
   const qc = useQueryClient();
   return useMutation({
@@ -138,6 +148,19 @@ export function useDeleteRR() {
   return useMutation({
     mutationFn: (id: string) => apiFetch<{ deleted: string }>(`/rrs/${id}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["rrs"] }),
+  });
+}
+
+// The developer's answer to a send-back: moves the stage back to review and carries a reply per flagged field.
+export function useResubmit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rrId, responses }: { rrId: string; responses: Record<string, string> }) =>
+      apiFetch<ServerRR["stages"]>(`/rrs/${rrId}/resubmit`, { method: "POST", body: JSON.stringify({ responses }) }),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ["rrs", vars.rrId] });
+      qc.invalidateQueries({ queryKey: ["rrs"] });
+    },
   });
 }
 

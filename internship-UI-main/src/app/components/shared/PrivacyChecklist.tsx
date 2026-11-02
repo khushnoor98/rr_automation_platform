@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { font, fontSemi } from "../../styles/tokens";
 import { parseTableRows, tableHasData } from "./tableData";
 import { scanPii } from "../../../lib/piiScan";
@@ -8,7 +9,7 @@ import { RETENTION_YES_TEXT, RETENTION_NO_TEXT } from "./docConfig";
 // mail (#38) and — for Normal RR — the retention rule. The author sees the same thing as a pre-check
 // before submitting. A rule-based aid, never a verdict, and it blocks nothing.
 
-function StatusRow({ ok, label, detail }: { ok: boolean | null; label: string; detail: string }) {
+function StatusRow({ ok, label, detail, flag }: { ok: boolean | null; label: string; detail: string; flag?: ReactNode }) {
   const mark = ok === null ? "–" : ok ? "✓" : "✗";
   const cls = ok === null ? "text-neutral-600" : ok ? "text-green-500" : "text-red-400";
   return (
@@ -16,12 +17,13 @@ function StatusRow({ ok, label, detail }: { ok: boolean | null; label: string; d
       <span className={`w-3 shrink-0 ${cls}`}>{mark}</span>
       <span className="text-neutral-300">{label}</span>
       <span className="text-neutral-600">— {detail}</span>
+      {flag}
     </li>
   );
 }
 
 export function PrivacyChecklist({
-  mode, dictionary, samples, maskingReport, attached, retentionAnswer, showRetention = false, piiTag, piiVerifiedBy,
+  mode, dictionary, samples, maskingReport, attached, retentionAnswer, showRetention = false, piiTag, piiVerifiedBy, flagFor,
 }: {
   mode: "privacy" | "reviewer" | "author";
   dictionary?: string;      // saved JSON of the Data Dictionary table (Normal RR only)
@@ -32,6 +34,9 @@ export function PrivacyChecklist({
   showRetention?: boolean;
   piiTag?: string;          // "Yes" | "No" | "NA" | undefined: Databricks PII tag applied (Normal RR only)
   piiVerifiedBy?: string;   // who verified the tag
+  /** For a reviewer: a flag button for a field that is not on this page (the PII tag and the retention answer live on the
+   *  Table Information tab, which Privacy cannot open). Flagging sends the developer to that field. */
+  flagFor?: (fieldKey: string) => ReactNode;
 }) {
   const dict = parseTableRows(dictionary, ["Column", "Data Type", "Nullable", "Description", "PII Flag"]) ?? [];
   const piiColumns = dict.filter((r) => /^(y|yes|true|1)$/i.test(r["PII Flag"].trim())).length;
@@ -69,6 +74,7 @@ export function PrivacyChecklist({
         {showRetention && (
           <StatusRow
             ok={retentionAnswer === "Yes" ? retentionMail : retentionAnswer === "No" ? true : null}
+            flag={flagFor?.("tbl-retention-gt1y")}
             label="Retention"
             detail={
               retentionAnswer === "Yes" ? (retentionMail ? `${RETENTION_YES_TEXT}, approval mail attached` : `${RETENTION_YES_TEXT}, approval mail missing`)
@@ -80,6 +86,7 @@ export function PrivacyChecklist({
         {piiTag !== undefined && (
           <StatusRow
             ok={piiTag === "Yes" ? !!piiVerifiedBy?.trim() : piiTag === "No" ? (piiColumns === 0 ? true : false) : null}
+            flag={flagFor?.("tbl-pii-tag")}
             label="Databricks PII tag"
             detail={
               piiTag === "Yes" ? (piiVerifiedBy?.trim() ? `applied, verified by ${piiVerifiedBy.trim()}` : "applied, nobody named as verifier")
@@ -110,7 +117,7 @@ export function PrivacyChecklist({
       <p className={`text-[11px] text-neutral-600 mt-3 ${font}`}>
         {mode === "author"
           ? "A rule-based check, not a verdict — fix what applies; Privacy makes the call."
-          : "A rule-based aid, not a verdict. Use the flag button beside a table or the mail to send it back to the developer with a comment."}
+          : "A rule-based aid, not a verdict. Use the flag button beside a table, the mail, the retention answer or the PII tag to send it back to the developer with a comment."}
       </p>
     </div>
   );

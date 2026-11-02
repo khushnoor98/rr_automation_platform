@@ -23,6 +23,10 @@ export const pool = new Pool({
   password: process.env.LAKEBASE_PASSWORD,
   ssl: { rejectUnauthorized: false },   // Lakebase requires sslmode=require
   options: "-c search_path=rr_portal",  // every table lives in rr_portal, not public
+  // The default drops an idle connection after 10 s, so any quiet gap made the next request pay a
+  // fresh TCP + TLS + auth handshake (about 1.3 s against a remote Lakebase). Keep them warm longer.
+  idleTimeoutMillis: 5 * 60_000,
+  keepAlive: true,
 });
 
 // pg.Pool emits 'error' on any idle client the server drops (e.g. Lakebase closing a
@@ -31,6 +35,9 @@ export const pool = new Pool({
 pool.on("error", (err) => {
   console.error("Postgres pool idle-client error (non-fatal, pool recovers):", err.message);
 });
+
+const SAFE_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const SAFE_ROLE = /^[A-Za-z0-9_-]{1,40}$/;
 
 interface RequestContext {
   userId: string | null;
@@ -77,12 +84,19 @@ async function ensureClient(ctx: RequestContext): Promise<pg.PoolClient> {
     ctx.connecting = (async () => {
       const client = await pool.connect();
       try {
-        await client.query("BEGIN");
-        // set_config(..., true) is session-parameterized (unlike SET LOCAL, which only takes
-        // literals) — safe against injection even though userId/role currently come from a
-        // verified JWT, not raw user input.
-        await client.query("SELECT set_config('app.current_user_id', $1, true)", [ctx.userId]);
-        await client.query("SELECT set_config('app.current_role', $1, true)", [ctx.role]);
+        if (SAFE_UUID.test(ctx.userId ?? "") && SAFE_ROLE.test(ctx.role ?? "")) {
+          // One round trip instead of three (BEGIN + two set_config), which was most of the fixed cost of
+          // every request against a remote Lakebase. Both values were just checked against strict
+          // patterns, so putting them in the statement as literals cannot inject anything.
+          await client.query(
+            `BEGIN; SELECT set_config('app.current_user_id', '${ctx.userId}', true); SELECT set_config('app.current_role', '${ctx.role}', true)`
+          );
+        } else {
+          // Anything unexpected takes the parameterized path, exactly as before.
+          await client.query("BEGIN");
+          await client.query("SELECT set_config('app.current_user_id', $1, true)", [ctx.userId]);
+          await client.query("SELECT set_config('app.current_role', $1, true)", [ctx.role]);
+        }
       } catch (err) {
         client.release();
         throw err;

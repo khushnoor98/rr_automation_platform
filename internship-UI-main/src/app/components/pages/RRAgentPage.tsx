@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Chat, SplitScreen, Ai } from "@carbon/icons-react";
 import { FormAssistantView } from "../agent/FormAssistantView";
-import { AgentDraftPanel } from "../agent/AgentDraftPanel";
-import { useRR } from "../../../hooks/useRRs";
+import { IdentifiersLinker } from "../agent/IdentifiersLinker";
+import { SubmitDetails } from "../agent/SubmitDetails";
+import { useRR, useRRGate } from "../../../hooks/useRRs";
 import { font, fontSemi } from "../../styles/tokens";
 
-type ViewMode = "chat" | "form" | "draft";
+type ViewMode = "chat" | "form";
 
 // ── Empty state — no RR open ─────────────────────────────────────────────────
 // Each RR keeps its own assistant thread, so without an open RR there is no
@@ -117,6 +118,7 @@ export function RRAgentPage({
 }) {
   const [viewMode, setViewMode] = useState<ViewMode>("chat");
   const { data: rr } = useRR(rrId ?? "");
+  const { data: gate } = useRRGate(rrId ?? "");
 
   return (
     <div className={`flex-1 flex flex-col overflow-hidden bg-[#000000] ${font}`}>
@@ -146,15 +148,6 @@ export function RRAgentPage({
               <SplitScreen size={14} />
               Side by side
             </button>
-            <button
-              onClick={() => setViewMode("draft")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition-colors ${
-                viewMode === "draft" ? "bg-neutral-800 text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
-              }`}
-            >
-              <Ai size={14} />
-              Draft with AI
-            </button>
           </div>
         )}
       </div>
@@ -162,20 +155,27 @@ export function RRAgentPage({
       {/* Body */}
       <div className="flex-1 flex overflow-hidden">
         {rrId ? (
-          viewMode === "draft" ? (
-            <AgentDraftPanel key={rrId} rrId={rrId} />
-          ) : (
+          <div className="flex-1 flex flex-col overflow-hidden">
+          {
             // key={rrId} — switching RRs remounts and loads that RR's thread
             <FormAssistantView
-              key={rrId}
+              key={`chat-${rrId}`}
               chatOnly={viewMode === "chat"}
               rrId={rrId}
+              rrLabel={rr?.display_id ?? undefined}
               rrTitle={rr?.title}
               rrStatus={rr?.status}
               rrType={rr?.type}
+              stillNeeded={gate?.missing}
+              identifiersLinked={!!rr?.use_case_number && ((rr.rr_type ?? "normal") !== "normal" || !!rr.arb_number)}
+              setup={<>
+                <IdentifiersLinker key={`ids-${rrId}`} rrId={rrId} />
+                <SubmitDetails rrId={rrId} />
+              </>}
               onSwitchRR={onChooseRR}
             />
-          )
+          }
+          </div>
         ) : (
           <NoRRSelected onChooseRR={onChooseRR} onNewRR={onNewRR} onOpenThread={onOpenThread} />
         )}

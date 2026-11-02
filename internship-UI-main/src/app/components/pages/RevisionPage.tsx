@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ArrowLeft, Send, CheckmarkFilled } from "@carbon/icons-react";
 import { font, fontSemi } from "../../styles/tokens";
 import type { RevisionItem } from "./RevisionTypes";
@@ -6,19 +5,20 @@ import { RevisionCard } from "./RevisionCard";
 
 interface RevisionPageProps {
   revisions: RevisionItem[];
+  /** The replies already given (field key -> note). Held by the page, not here: this screen is closed and reopened
+   *  every time the developer goes to a field to fix it, and a reply must survive that. */
+  resolved: Record<string, string>;
+  onResolve: (id: string, response: string) => void;
   onBack: () => void;
-  onSubmitAll: () => void;
+  onGoToField: (key: string) => void;
+  onSubmitAll: (responses: Record<string, string>) => void;
+  submitting?: boolean;
+  error?: string | null;
 }
 
-export function RevisionPage({ revisions, onBack, onSubmitAll }: RevisionPageProps) {
-  const [resolved, setResolved] = useState<Set<string>>(new Set());
-
-  function handleResolved(id: string) {
-    setResolved((prev) => new Set(prev).add(id));
-  }
-
-  const resolvedCount = resolved.size;
+export function RevisionPage({ revisions, resolved, onResolve, onBack, onGoToField, onSubmitAll, submitting = false, error = null }: RevisionPageProps) {
   const total = revisions.length;
+  const resolvedCount = revisions.filter((r) => r.id in resolved).length;
   const allDone = total > 0 && resolvedCount === total;
   const pct = total > 0 ? Math.round((resolvedCount / total) * 100) : 0;
 
@@ -40,7 +40,7 @@ export function RevisionPage({ revisions, onBack, onSubmitAll }: RevisionPagePro
           Revisions Required
         </h1>
         <p className={`text-neutral-500 text-sm mb-5 ${font}`}>
-          Address the reviewer's feedback for each highlighted field
+          Change each flagged field, save it, then reply as changed
         </p>
 
         {/* Progress bar */}
@@ -72,17 +72,19 @@ export function RevisionPage({ revisions, onBack, onSubmitAll }: RevisionPagePro
             </div>
             <button
               type="button"
-              onClick={onSubmitAll}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm transition-colors ${fontSemi}`}
+              onClick={() => onSubmitAll(resolved)}
+              disabled={submitting}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm transition-colors ${fontSemi}`}
             >
               <Send size={14} />
-              Submit for Review
+              {submitting ? "Sending…" : "Submit for Review"}
             </button>
+            {error && <p className={`text-red-400 text-[12px] ${font}`}>{error}</p>}
           </div>
         ) : (
           <div className="flex flex-col gap-5">
-            {revisions.map((item) => (
-              <RevisionCard key={item.id} item={item} onResolved={handleResolved} />
+            {revisions.filter((item) => !(item.id in resolved)).map((item) => (
+              <RevisionCard key={item.id} item={item} onResolved={onResolve} onGoToField={onGoToField} />
             ))}
           </div>
         )}

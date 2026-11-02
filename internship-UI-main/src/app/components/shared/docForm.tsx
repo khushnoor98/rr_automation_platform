@@ -5,6 +5,7 @@ import { SAMPLE_FIELD_KEYS } from "../../../../shared/pii";
 import { useAttachments } from "../../../hooks/useAttachments";
 import { useDocumentContext } from "../../../hooks/useDocumentContext";
 import { FieldFlagButton } from "../pages/FieldFlagButton";
+import { DevFlagMarker } from "./revisionFocus";
 import { TextArea, EditableTable } from "./FormPrimitives";
 import { tableHasData } from "./tableData";
 import { inputClass, labelClass, font } from "../../styles/tokens";
@@ -58,7 +59,7 @@ export function useDocumentForm(rrId?: string, mode?: "reviewer") {
       }
     );
   };
-  const flag = (key: string) => (isReviewer ? <FieldFlagButton fieldKey={key} flags={flags} onFlag={setFlag} /> : null);
+  const flag = (key: string) => (isReviewer ? <FieldFlagButton fieldKey={key} flags={flags} onFlag={setFlag} /> : <DevFlagMarker fieldKey={key} />);
 
   return {
     currentRR, ctx, attached: files.map((f) => f.field_key),

@@ -1,14 +1,16 @@
 import { useState, useRef, useEffect } from "react";
-import { User, Checkmark } from "@carbon/icons-react";
+import { User, Checkmark, Logout } from "@carbon/icons-react";
 import { ROLE_OPTIONS, SOFT_SPRING_EASING } from "./constants";
 import type { UserRole } from "./types";
 
 interface RolePickerProps {
   role: UserRole;
   onSelect: (r: UserRole) => void;
+  /** Signs out and goes back to the login page. */
+  onSignOut?: () => void;
 }
 
-export function RolePicker({ role, onSelect }: RolePickerProps) {
+export function RolePicker({ role, onSelect, onSignOut }: RolePickerProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -91,6 +93,15 @@ export function RolePicker({ role, onSelect }: RolePickerProps) {
               );
             })}
           </div>
+          {onSignOut && (
+            <button
+              onClick={() => { setOpen(false); onSignOut(); }}
+              className="w-full flex items-center gap-3 px-4 py-3 border-t border-neutral-800 text-left text-neutral-300 hover:bg-neutral-800/60 hover:text-red-300 transition-colors cursor-pointer"
+            >
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-neutral-800 text-neutral-400"><Logout size={14} /></div>
+              <p className="text-[13px] font-['Lexend:Regular',_sans-serif] leading-tight">Sign out</p>
+            </button>
+          )}
         </div>
       )}
     </div>

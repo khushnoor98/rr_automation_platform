@@ -31,7 +31,8 @@ export type PageKey =
   | "notifications"
   | "rr-agent"
   | "rr-validation"
-  | "deployments";
+  | "deployments"
+  | "analytics";
 
 export interface MenuItem {
   icon?: React.ReactNode;

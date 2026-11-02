@@ -9,7 +9,7 @@ export interface Notif {
   description: string;
   rr_id: string | null;
   read: boolean;
-  created_at: number;
+  created_at: string | number;
 }
 
 export function useNotifications() {
@@ -40,6 +40,14 @@ export function useMarkAllRead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => apiFetch<{ ok: boolean }>("/notifications/read-all", { method: "PATCH" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+export function useMarkRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<{ ok: boolean }>(`/notifications/${id}`, { method: "PATCH", body: JSON.stringify({ read: true }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }

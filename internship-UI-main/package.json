@@ -1,10 +1,10 @@
 {
-  "name": "internship-ui",
+  "name": "rr-portal",
   "private": true,
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "test -d src && (vite build && node_modules/.bin/esbuild server/index.ts --bundle --platform=node --format=esm --outfile=server/dist/bundle.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node_modules/.bin/esbuild server/vercel.ts --bundle --platform=node --format=esm --outfile=api/handler.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\") || echo 'No source dir — using pre-built artifacts'",
+    "build": "vite build && node scripts/build-server.mjs",
     "start": "node server/dist/bundle.mjs",
     "dev": "vite",
     "test": "vitest run",
@@ -28,16 +28,10 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "4.7.0",
     "@vitest/coverage-v8": "^4.1.9",
+    "esbuild": "0.25.12",
     "tailwindcss": "4.1.12",
     "typescript": "^6.0.3",
     "vite": "6.3.5",
     "vitest": "^4.1.9"
-  },
-  "pnpm": {
-    "overrides": {
-      "vite": "6.3.5"
-    }
-  },
-  "readme": "ERROR: No README data found!",
-  "_id": "@figma/my-make-file@0.0.1"
+  }
 }

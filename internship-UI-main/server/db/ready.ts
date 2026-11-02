@@ -1,4 +1,4 @@
-// Shared dbReady promise — set by the entry point (index.ts or vercel.ts),
+// Shared dbReady promise — set by the entry point (index.ts),
 // read by auth.ts to gate login until the DB is initialized.
 let _resolve: () => void;
 let _reject: (e: unknown) => void;

@@ -17,6 +17,8 @@ export interface DocumentSubmitFooterProps {
   onToggleSplitView: () => void;
   onSubmit: () => void;
   disabled?: boolean;
+  /** Drop the submit button, for pages that carry their own submit action. */
+  hideSubmit?: boolean;
   submitLabel?: string;
   revisionsCount?: number;
   onFullDocument?: () => void;
@@ -34,6 +36,7 @@ export function DocumentSubmitFooter({
   onToggleSplitView,
   onSubmit,
   disabled = false,
+  hideSubmit = false,
   submitLabel = "Submit for Review",
   revisionsCount,
   onFullDocument,
@@ -68,9 +71,11 @@ export function DocumentSubmitFooter({
           </button>
         </div>
       ) : (
-        <p className={`text-[11px] text-neutral-600 hidden sm:block ${font}`}>
-          When ready, submit your document for review.
-        </p>
+        !hideSubmit && (
+          <p className={`text-[11px] text-neutral-600 hidden sm:block ${font}`}>
+            When ready, submit your document for review.
+          </p>
+        )
       )}
 
       {/* Right: split-view toggle + submit */}
@@ -93,21 +98,23 @@ export function DocumentSubmitFooter({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={onSubmit}
-          disabled={disabled}
-          className={`
-            flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium
-            transition-colors ${fontSemi}
-            ${disabled
-              ? "bg-neutral-800 text-neutral-600 cursor-not-allowed"
-              : "bg-blue-600 hover:bg-blue-500 text-white"}
-          `}
-        >
-          <Send size={14} />
-          {submitLabel}
-        </button>
+        {!hideSubmit && (
+          <button
+            type="button"
+            onClick={onSubmit}
+            disabled={disabled}
+            className={`
+              flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium
+              transition-colors ${fontSemi}
+              ${disabled
+                ? "bg-neutral-800 text-neutral-600 cursor-not-allowed"
+                : "bg-blue-600 hover:bg-blue-500 text-white"}
+            `}
+          >
+            <Send size={14} />
+            {submitLabel}
+          </button>
+        )}
       </div>
     </div>
   );

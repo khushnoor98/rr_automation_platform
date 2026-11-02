@@ -29,6 +29,36 @@ export function useDocumentContext(rrId?: string) {
   });
 }
 
+export type DashboardApprovalStatus = "approved" | "pending" | "reviewing" | "revise";
+
+// A count of approvals (impact / business) as one status: none yet or none approved = pending,
+// some = reviewing, all = approved.
+function fromCounts(c: { total: number; approved: number } | undefined): DashboardApprovalStatus {
+  if (!c || c.total === 0 || c.approved === 0) return "pending";
+  return c.approved >= c.total ? "approved" : "reviewing";
+}
+
+/**
+ * What the RR Dashboard's "Source Approvals" panel shows, from what the portal really holds:
+ * the Infosec mail on the document, the source tables and their owners' decisions, and the
+ * impact / business approvals. Ranger policy approval is not tracked anywhere yet, so it stays pending.
+ */
+export function dashboardApprovalStatuses(ctx: DocumentContext | undefined, attached: string[]): Record<string, DashboardApprovalStatus> {
+  const sources = ctx?.sources ?? [];
+  let source: DashboardApprovalStatus = "pending";
+  if (sources.some((s) => /^(denied|rejected)$/i.test(s.status))) source = "revise";
+  else if (sources.length > 0 && sources.every((s) => /^approved$/i.test(s.status))) source = "approved";
+  else if (sources.some((s) => /^approved$/i.test(s.status))) source = "reviewing";
+
+  return {
+    "Infosec Approval": attached.includes("infosec-approval") ? "approved" : "pending",
+    "Source Approval": source,
+    "Impact Approval": fromCounts(ctx?.impact),
+    "Business and Retention Approval": fromCounts(ctx?.business),
+    "Ranger Policy Approval": "pending",
+  };
+}
+
 // The short text the validation list evaluates for each derived field (empty = nothing to show yet).
 export function derivedSummaries(ctx: DocumentContext | undefined, attached: string[]): Record<string, string> {
   const out: Record<string, string> = {};

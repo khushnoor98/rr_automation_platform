@@ -66,9 +66,10 @@ interface IconNavigationProps {
   onSectionChange: (section: string) => void;
   role: UserRole;
   onRoleChange: (r: UserRole) => void;
+  onSignOut?: () => void;
 }
 
-export function IconNavigation({ activeSection, onSectionChange, role, onRoleChange }: IconNavigationProps) {
+export function IconNavigation({ activeSection, onSectionChange, role, onRoleChange, onSignOut }: IconNavigationProps) {
   const visibleNav = getVisibleNavItems(role);
 
   return (
@@ -96,7 +97,7 @@ export function IconNavigation({ activeSection, onSectionChange, role, onRoleCha
 
       <div className="flex-1" />
       <div className="flex flex-col gap-2 w-full items-center">
-        <RolePicker role={role} onSelect={onRoleChange} />
+        <RolePicker role={role} onSelect={onRoleChange} onSignOut={onSignOut} />
       </div>
     </div>
   );

@@ -1,31 +1,24 @@
 import { useState } from "react";
 import { CheckmarkFilled, InProgress, Pending, Warning, OverflowMenuHorizontal, ArrowRight, Time, Renew } from "@carbon/icons-react";
 import { font, fontSemi } from "../../styles/tokens";
-import { useRRs, type ServerRR } from "../../../hooks/useRRs";
+import { useRRs, rrTypeLabel, type ServerRR } from "../../../hooks/useRRs";
+import { formatStamp } from "../../../lib/helpers";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PrivacyStatus  = "Pending Review" | "Approved" | "Rejected" | "Awaiting Privacy";
 type TOPSStatus     = "Pending Review" | "BCR Issued" | "Deployed"  | "Approved" | "Awaiting";
 type DeployStatus   = "Not Started"   | "Ready"      | "Running"   | "Deployed" | "Failed";
-type RRType         = "Normal RR"     | "Hotfix RR"  | "Emergency" | "Minor RR";
+type RRType         = "Normal RR"     | "Hotfix RR"  | "Emergency" | "Minor RR" | "Bug Fix";
 type FilterKey      = "All" | "Pending Privacy" | "Pending TOPs" | "Approved" | "Rejected" | "Deployed" | "Emergency";
 
 interface RR {
   id: string; displayId: string; name: string; type: RRType; owner: string; rrTeamMember: string; submitted: string;
   privacy: PrivacyStatus; tops: TOPSStatus; deploy: DeployStatus; stage: number;
+  /** When each review stage last moved (epoch seconds), keyed by stage id. */
+  stageAt: Record<string, number | null>;
+  stageBy: Record<string, string | null>;
+  stageDone: Record<string, boolean>;
 }
-
-// ─── Data ─────────────────────────────────────────────────────────────────────
-const DATA: RR[] = [
-  { id:"RR-2024-0892", name:"Customer Churn Score Pipeline — Schema Change",  type:"Normal RR",  owner:"Advait R.",  rrTeamMember:"Sarah Chen",  submitted:"11 Jun 09:14", privacy:"Pending Review",   tops:"Awaiting",       deploy:"Not Started", stage:2 },
-  { id:"RR-2024-0887", name:"Engagement Event Aggregation — New Table",       type:"Normal RR",  owner:"Meera S.",   rrTeamMember:"Marcus J.",   submitted:"09 Jun 14:32", privacy:"Approved",         tops:"Pending Review", deploy:"Not Started", stage:3 },
-  { id:"RR-2024-0881", name:"Revenue Forecast Model — Hotfix Deploy",         type:"Hotfix RR",  owner:"Priya K.",   rrTeamMember:"Priya K.",    submitted:"07 Jun 11:05", privacy:"Approved",         tops:"BCR Issued",     deploy:"Not Started", stage:3 },
-  { id:"RR-2024-0874", name:"Segment Scoring Refresh — Scheduled Job",        type:"Normal RR",  owner:"Kiran D.",   rrTeamMember:"David L.",    submitted:"04 Jun 08:58", privacy:"Rejected",         tops:"Awaiting",       deploy:"Not Started", stage:2 },
-  { id:"RR-2024-0869", name:"Transaction Signal Lookup — New Column",         type:"Normal RR",  owner:"Rohan M.",   rrTeamMember:"Sarah Chen",  submitted:"01 Jun 16:20", privacy:"Approved",         tops:"Deployed",       deploy:"Deployed",    stage:5 },
-  { id:"RR-2024-0860", name:"ML Feature Store Backfill — Partition Change",   type:"Emergency",  owner:"Ananya V.",  rrTeamMember:"Marcus J.",   submitted:"28 May 10:45", privacy:"Approved",         tops:"Approved",       deploy:"Ready",       stage:4 },
-  { id:"RR-2024-0855", name:"Risk Score Recalibration — Model Update",        type:"Minor RR",   owner:"Sanjay P.",  rrTeamMember:"Priya K.",    submitted:"26 May 14:00", privacy:"Approved",         tops:"Approved",       deploy:"Running",     stage:4 },
-  { id:"RR-2024-0849", name:"Attribution Pipeline — UTM Enrichment",          type:"Normal RR",  owner:"Divya M.",   rrTeamMember:"David L.",    submitted:"22 May 09:30", privacy:"Approved",         tops:"Approved",       deploy:"Deployed",    stage:5 },
-].map((r) => ({ ...r, displayId: r.id })) as RR[];
 
 const STAGES = ["RR Submitted","Privacy Review","TOPS Review","Deployment","Completed"];
 
@@ -35,6 +28,7 @@ const typeCls: Record<RRType,string> = {
   "Hotfix RR": "bg-orange-900/30 text-orange-400",
   "Emergency": "bg-red-500 text-white",
   "Minor RR":  "bg-purple-900/30 text-purple-400",
+  "Bug Fix":   "bg-teal-900/30 text-teal-400",
 };
 const privacyCls: Record<PrivacyStatus,string> = {
   "Pending Review":   "bg-yellow-900/30 text-yellow-400",
@@ -76,13 +70,12 @@ function WorkflowBar({ data }: { data: RR[] }) {
   const counts = [0,1,2,3,4,5].map(i => data.filter(r => r.stage === i).length);
   // map stages: 0=submitted,1=verification,2=privacy,3=tops,4=deployment,5=completed
   const stageCounts = [counts[0]+counts[1], counts[2], counts[3], counts[4], counts[5]];
-  const max = Math.max(...stageCounts);
+  const max = Math.max(0, ...stageCounts);
 
   return (
     <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-5 py-4">
       <div className="flex items-center justify-between mb-3">
         <p className={`text-sm font-semibold text-neutral-50 ${fontSemi}`}>Release Workflow</p>
-        <span className={`text-[11px] text-neutral-500 ${font}`}>avg · 2.4 days per stage</span>
       </div>
       <div className="flex items-stretch gap-0">
         {STAGES.map((stage, i) => {
@@ -115,12 +108,17 @@ function WorkflowBar({ data }: { data: RR[] }) {
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 function DetailPanel({ rr, onClose }: { rr: RR; onClose: () => void }) {
+  const reviewStep = (label: string, stageId: string, actor: string) => {
+    const done = !!rr.stageDone[stageId];
+    const at = formatStamp(rr.stageAt[stageId]);
+    return { label, done, time: done && at ? at : "—", actor: (done && rr.stageBy[stageId]) || actor };
+  };
   const timeline = [
-    { label:"Submitted",     done: true,        time: rr.submitted,           actor: rr.owner },
-    { label:"Privacy Review", done: rr.stage>=2, time: rr.stage>=2?"+1 day":"—", actor:"Privacy Team" },
-    { label:"TOPS Review",   done: rr.stage>=3,  time: rr.stage>=3?"+2 days":"—", actor:"TOPS Team" },
-    { label:"Deployment",    done: rr.stage>=4,  time: rr.stage>=4?"+3 days":"—", actor:"DevOps" },
-    { label:"Completed",     done: rr.stage===5, time: rr.stage===5?"+3 days":"—", actor:"System" },
+    { label: "Submitted", done: true, time: rr.submitted || "—", actor: rr.owner },
+    reviewStep("RR Team Review", "rr-team", "RR Team"),
+    reviewStep("Privacy Review", "privacy", "Privacy Team"),
+    reviewStep("TOPS Review", "tops", "TOPS Team"),
+    { label: "Deployment", done: rr.stage >= 5, time: "—", actor: "DevOps" },
   ];
 
   return (
@@ -181,23 +179,31 @@ function DetailPanel({ rr, onClose }: { rr: RR; onClose: () => void }) {
 // ─── Main page ────────────────────────────────────────────────────────────────
 function serverToRR(r: ServerRR): RR {
   const stageMap = Object.fromEntries(r.stages.map((s) => [s.stage_id, s.status]));
+  const rrTeamApproved  = stageMap["rr-team"] === "approved";
   const privacyApproved = stageMap["privacy"] === "approved";
   const topsApproved    = stageMap["tops"]    === "approved";
-  const privacy: PrivacyStatus  = privacyApproved ? "Approved" : stageMap["privacy"] === "revise" ? "Rejected" : "Pending Review";
-  const tops: TOPSStatus        = topsApproved    ? "Approved" : stageMap["tops"]    === "revise" ? "Awaiting" : "Pending Review";
-  const deploy: DeployStatus    = r.status === "Completed" ? "Deployed" : "Not Started";
-  const stage = privacyApproved && topsApproved && deploy === "Deployed" ? 5
-    : privacyApproved && topsApproved ? 4
-    : privacyApproved ? 3 : 2;
+  const privacy: PrivacyStatus =
+    privacyApproved ? "Approved" : stageMap["privacy"] === "revise" ? "Rejected" : stageMap["privacy"] === "reviewing" ? "Pending Review" : "Awaiting Privacy";
+  const tops: TOPSStatus =
+    topsApproved ? "Approved" : stageMap["tops"] === "reviewing" ? "Pending Review" : "Awaiting";
+  // 1 = with the RR Team, 2 = privacy, 3 = TOPS, 4 = ready to deploy, 5 = completed
+  const stage = r.status === "completed" ? 5
+    : rrTeamApproved && privacyApproved && topsApproved ? 4
+    : rrTeamApproved && privacyApproved ? 3
+    : rrTeamApproved ? 2 : 1;
+  const deploy: DeployStatus = stage === 5 ? "Deployed" : stage === 4 ? "Ready" : "Not Started";
   return {
     id: r.id,
     displayId: r.display_id ?? r.id,
     name: r.title,
-    type: (r.type as RRType) || "Normal RR",
+    type: (rrTypeLabel(r) as RRType) || "Normal RR",
     owner: r.created_by_name ?? r.created_by ?? "",
     rrTeamMember: r.rr_team_member ?? "",
-    submitted: r.created_date,
+    submitted: formatStamp(r.created_date) || r.created_date,
     privacy, tops, deploy, stage,
+    stageAt: Object.fromEntries(r.stages.map((s) => [s.stage_id, s.updated_at])),
+    stageBy: Object.fromEntries(r.stages.map((s) => [s.stage_id, s.updated_by])),
+    stageDone: Object.fromEntries(r.stages.map((s) => [s.stage_id, s.status === "approved"])),
   };
 }
 
@@ -206,8 +212,9 @@ export function ReleasePipelinePage({ onRRClick }: { onRRClick?: (id: string) =>
   const [selected, setSelected] = useState<RR|null>(null);
   const [page, setPage]         = useState(1);
   const PER = 6;
-  const { data: serverRRs } = useRRs();
-  const allData: RR[] = serverRRs ? serverRRs.map(serverToRR) : DATA;
+  const { data: serverRRs, refetch, isFetching } = useRRs();
+  // drafts haven't entered the pipeline yet
+  const allData: RR[] = (serverRRs ?? []).filter((r) => r.status !== "draft").map(serverToRR);
 
   const FILTERS: FilterKey[] = ["All","Pending Privacy","Pending TOPs","Approved","Rejected","Deployed","Emergency"];
 
@@ -226,11 +233,11 @@ export function ReleasePipelinePage({ onRRClick }: { onRRClick?: (id: string) =>
   const rows = filtered.slice((page-1)*PER, page*PER);
 
   const stats = {
-    total:   DATA.length,
-    pending: DATA.filter(r=>r.privacy==="Pending Review"||r.tops==="Pending Review").length,
-    inProg:  DATA.filter(r=>r.stage>0 && r.stage<5).length,
-    deployed:DATA.filter(r=>r.deploy==="Deployed").length,
-    ready:   DATA.filter(r=>r.deploy==="Ready").length,
+    total:   allData.length,
+    pending: allData.filter(r=>r.privacy==="Pending Review"||r.tops==="Pending Review").length,
+    inProg:  allData.filter(r=>r.stage>0 && r.stage<5).length,
+    deployed:allData.filter(r=>r.deploy==="Deployed").length,
+    ready:   allData.filter(r=>r.deploy==="Ready").length,
   };
 
   return (
@@ -244,8 +251,12 @@ export function ReleasePipelinePage({ onRRClick }: { onRRClick?: (id: string) =>
               <h1 className={`text-neutral-50 text-2xl font-semibold mb-1 ${fontSemi}`}>Release Pipeline Queue</h1>
               <p className={`text-neutral-500 text-sm ${font}`}>Monitor approvals · track stages · manage deployments</p>
             </div>
-            <button className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 ${font}`}>
-              <Renew size={14}/> Refresh
+            <button
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 disabled:opacity-60 ${font}`}
+            >
+              <Renew size={14} className={isFetching ? "animate-spin" : ""}/> {isFetching ? "Refreshing…" : "Refresh"}
             </button>
           </div>
 
@@ -259,7 +270,7 @@ export function ReleasePipelinePage({ onRRClick }: { onRRClick?: (id: string) =>
           </div>
 
           {/* Workflow bar */}
-          <div className="mb-5"><WorkflowBar data={DATA} /></div>
+          <div className="mb-5"><WorkflowBar data={allData} /></div>
 
           {/* Filters */}
           <div className="flex items-center gap-2 mb-4 flex-wrap">
@@ -273,7 +284,7 @@ export function ReleasePipelinePage({ onRRClick }: { onRRClick?: (id: string) =>
                     : "bg-neutral-900 text-neutral-400 border-neutral-800 hover:border-neutral-600 hover:text-neutral-200"
                 }`}
               >
-                {f}{f==="All"?` (${DATA.length})`:""}
+                {f}{f==="All"?` (${allData.length})`:""}
               </button>
             ))}
           </div>

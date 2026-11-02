@@ -40,22 +40,22 @@ describe("required and conditional rules", () => {
     expect(status("introduction", "intro-job-name", { "intro-job-name": "daily_load" })).toBe("pass");
   });
   it("leaves pipeline name, KPI compute and downtime optional", () => {
-    for (const [s, k] of [["introduction", "intro-pipeline-name"], ["introduction", "intro-cluster-kpi"], ["impact", "sys-downtime"]]) expect(status(s, k)).toBe("pass");
+    for (const [s, k] of [["introduction", "intro-pipeline-name"], ["introduction", "intro-cluster-kpi"], ["impact", "sys-downtime"]]) expect(status(s, k)).toBe("skipped");
   });
   it("needs verified-by only when the PII tag is Yes", () => {
-    expect(status("table-information", "tbl-pii-verified-by", { "tbl-pii-tag": "No" })).toBe("pass");
+    expect(status("table-information", "tbl-pii-verified-by", { "tbl-pii-tag": "No" })).toBe("skipped");
     expect(status("table-information", "tbl-pii-verified-by", { "tbl-pii-tag": "Yes" })).toBe("warning");
     expect(status("table-information", "tbl-pii-verified-by", { "tbl-pii-tag": "Yes", "tbl-pii-verified-by": "Asha" })).toBe("pass");
   });
   it("needs the JDAP team and SOP only when the change is JDAP", () => {
-    expect(status("impact", "impact-jdap-team", { "impact-is-jdap": "No" })).toBe("pass");
+    expect(status("impact", "impact-jdap-team", { "impact-is-jdap": "No" })).toBe("skipped");
     expect(status("impact", "impact-jdap-team", { "impact-is-jdap": "Yes" })).toBe("warning");
-    expect(status("impact", "impact-jdap-sop", { "impact-is-jdap": "No" })).toBe("pass");
+    expect(status("impact", "impact-jdap-sop", { "impact-is-jdap": "No" })).toBe("skipped");
     expect(status("impact", "impact-jdap-sop", { "impact-is-jdap": "Yes" })).toBe("warning");
     expect(status("impact", "impact-jdap-sop", { "impact-is-jdap": "Yes" }, ["impact-jdap-sop"])).toBe("pass");
   });
   it("needs the retention mail only when retention exceeds the threshold", () => {
-    expect(status("table-information", "retention-approval", { "tbl-retention-gt1y": "No" })).toBe("pass");
+    expect(status("table-information", "retention-approval", { "tbl-retention-gt1y": "No" })).toBe("skipped");
     expect(status("table-information", "retention-approval", { "tbl-retention-gt1y": "Yes" })).toBe("warning");
   });
 });

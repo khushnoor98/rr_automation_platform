@@ -1,49 +1,37 @@
 # CLAUDE.md
 
-This file orients an AI assistant (or a new developer) to the codebase: what it is, how it's
-structured, and what each file does.
+Orientation for an AI assistant or a new developer. The root `README.md` (one level up) is the
+authoritative guide to setup, architecture and deployment; `docs/HANDOVER.md` lists open work.
+This file is the codebase reference. The per-component notes further down were written during the
+build and some details have drifted (for example sample-data tables or sidebar items); when in
+doubt trust the code, and `src/app/components/sidebar/sidebarConfig.tsx` for navigation.
 
 ## What this project is
 
-A **Release Request (RR) Portal** — a role-based internal tool for managing data pipeline release
-requests through their full lifecycle: drafting, documentation, approvals, deployment execution,
-and tracking.
-
-The project has a full backend with JWT auth, persisting directly to a **Databricks SQL
-Warehouse** (Delta tables) over the REST Statements API — no local database file, no ORM.
+A **Release Request (RR) Portal**: a role-based internal tool for taking data-pipeline release
+requests through drafting, documentation, a review chain (RR Team, Privacy, TOPs), deployment and
+tracking, with an AI assistant and analytics. It runs on Databricks: two **Databricks Apps**
+(`rr-portal` = Node API + React build, `rr-agent` = Python LangGraph service), **Lakebase**
+(managed Postgres) as the system of record, Model Serving for the LLM, and Unity Catalog + SQL
+Warehouse + AI/BI dashboards for analytics.
 
 ## How to run this project
 
-Two processes, run separately — there is no single "start everything" script:
+1. `internship-UI-main/.env` must exist (copy `.env.example`): `JWT_SECRET` plus the `LAKEBASE_*`
+   connection values. Without a reachable Lakebase the API never becomes ready. The schema must
+   exist (`db/migrations/*.sql`, applied in order with `server/scripts/apply-migration.ts`).
+2. Check whether servers are already up before launching: `curl http://localhost:3001/health`.
+3. API: `cd server && npm run dev` (port 3001, reads `../.env`).
+4. Frontend: `npm run dev` from `internship-UI-main/` (port 5173, Vite proxies API paths).
+5. Agent (optional): `cd rr-agent && .venv/Scripts/python.exe app.py` (port 8000; mock mode
+   without Databricks credentials). On Windows never use `uvicorn app:app` directly.
 
-1. **Check `.env` exists** at the repo root (`internship-UI-main/.env`, sibling to `package.json`,
-   not inside `server/`). It must set `JWT_SECRET`, `ALLOWED_ORIGINS`, `PORT`, `DATABRICKS_HOST`,
-   `DATABRICKS_TOKEN`, `DATABRICKS_SQL_PATH`. If missing, copy `.env.example` and fill it in —
-   without valid Databricks creds the backend blocks forever on schema init and never becomes
-   ready.
-2. **Before starting anything**, check whether the servers are already running (a prior session
-   may have left them up): `netstat -ano | grep -E ':3001|:5173'` (or just `curl
-   http://localhost:3001/health`). If both respond, nothing to do — don't spawn duplicates.
-3. **Backend** — `cd server && npm run dev` (port 3001). Reads `../.env` automatically via
-   `--env-file-if-exists`. Confirm ready with `curl http://localhost:3001/health` →
-   `{"ok":true}`.
-4. **Frontend** — from the repo root, `npm run dev` (port 5173, Vite).
-5. Log in at `http://localhost:5173` with any demo credential below.
+Gotchas: do not append `&` to a command you also background with the harness (the shell detaches
+and the process is orphaned); if Vite says "Port 5173 is in use", the first launch is probably
+still serving, so check with curl/netstat and kill only the duplicate.
 
-**Gotchas learned the hard way:**
-- Launch each with the harness's own backgrounding (e.g. `run_in_background: true` on the Bash
-  tool) and **no trailing `&`** in the command itself — appending `&` and *also* backgrounding
-  the tool call detaches the shell before it can be tracked, so the tool reports "exited code 0"
-  immediately even though the child process is still alive untracked. Confusing, and it leaves
-  orphaned processes if you then retry.
-- If a retry hits `EADDRINUSE` (port 3001) or "Port 5173 is in use, trying another one" (Vite
-  silently moves to 5174), the *original* launch likely already succeeded and is still serving —
-  check with `curl`/`netstat` before assuming failure. Kill the stray duplicate (`taskkill //PID
-  <pid> //F` on Windows), not the original.
+**Demo credentials** (seeded on first start, one per role):
 
-**Demo credentials** (one per role, seeded automatically):
-
-**Demo credentials** (one per role, seeded automatically):
 | username | password | role |
 |---|---|---|
 | developer | dev123 | developer |
@@ -52,10 +40,9 @@ Two processes, run separately — there is no single "start everything" script:
 | rr-team | team123 | rr-team |
 | privacy | priv123 | privacy |
 | tops | tops123 | tops |
+| data-engineer | data123 | data-engineer |
 | admin | admin123 | admin (Super Admin) |
 
-The `admin` user is upserted by `ensureAdminUser()` in `server/db/client.ts` on every server
-startup, so existing databases receive it without a re-seed.
 
 ## Tech stack
 
@@ -70,29 +57,28 @@ startup, so existing databases receive it without a re-seed.
 - Dark theme only (`bg-[#000000]` / `neutral-9xx` palette, blue accent `#2563eb`)
 
 ### Backend (`server/`)
-- **Hono** web framework + **@hono/node-server** on port 3001 (`index.ts`); a separate
-  `vercel.ts` entry exports the same `app` as a Fetch-API handler for Vercel's Node runtime
-- **Node v26** with `--experimental-strip-types` (native TypeScript, no transpile step)
-- **Databricks SQL Warehouse** as the persistence layer — `server/db/client.ts` talks to it
-  over the REST **SQL Statements API** (`POST /api/2.0/sql/statements`, polling for
-  RUNNING/PENDING), not a driver or ORM. Tables are Delta (`CREATE TABLE ... USING DELTA`
-  implicitly via warehouse defaults), and every read/write is an individual statement call —
-  there is no local database file.
-- **JWT** via `jsonwebtoken` — tokens stored in `localStorage("rr_token")`, 7-day expiry.
-  RS256 (asymmetric) once `JWT_PUBLIC_KEY`/`JWT_PRIVATE_KEY` are provisioned; HS256
-  (`JWT_SECRET`) still accepted so pre-rollout tokens keep working (`middleware/auth.ts`)
-- `server/db/client.ts` — `initSchema()` creates all tables (idempotent `CREATE TABLE IF NOT
-  EXISTS`), `seedIfEmpty()`/`ensureAdminUser()`/`ensureMyApprovalsSeeded()`/`ensureRRsSeeded()`
-  seed demo data, `ensureChatSenderColumns()` and `migratePasswordsIfNeeded()` are idempotent
-  forward-migrations for deployments predating those columns/formats — all run at boot in
-  `index.ts`/`vercel.ts` before the server is marked ready (`db/ready.ts`)
-- Routes: `server/routes/auth.ts`, `rrs.ts`, `chat.ts`, `teams.ts`, `tops.ts`, `arb.ts`,
-  `notifications.ts`, `approvals.ts` (two routers: outbound `approvalRequestsRouter`, inbound
-  `myApprovalsRouter`), `agents.ts` (proxies to the `rr-agent` Databricks App). Registered in
-  `server/app.ts`, not `index.ts` — `index.ts`/`vercel.ts` only wire up the entry point and DB
-  init.
-- All routes (except `POST /auth/login`) require a valid token — sent as `X-RR-Token` (the
-  Databricks Apps proxy strips `Authorization`) or falling back to `Authorization: Bearer`
+- **Hono** web framework + **@hono/node-server** on port 3001 (`index.ts`)
+- **Node 22+** with `--experimental-strip-types` (native TypeScript, no transpile step in dev);
+  production runs one esbuild bundle, `server/dist/bundle.mjs` (`scripts/build-server.mjs`)
+- **Lakebase (Postgres)** through a `pg` pool (`db/request-context.ts`). Every request runs in one
+  transaction with the caller's id and role set as session variables, so Postgres **row-level
+  security** (`db/migrations/0003`) filters rows even if a route forgets to. `db/client.ts` holds
+  the `query()` helper (`?` placeholders), the boot checks and the demo-user seeding.
+- **JWT** via `jsonwebtoken`, kept in `localStorage("rr_token")`, sent as `X-RR-Token` (the
+  Databricks Apps proxy strips `Authorization`). HS256 with `JWT_SECRET`; RS256 when
+  `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` are set (`middleware/auth.ts`)
+- Routes (mounted in `app.ts`): `auth`, `rrs` (CRUD, stages, submit, resubmit, gate, summary),
+  `attachments`, `documentContext`, `chat`, `tops`, `teams`, `arb`, `registry` (use cases, ARBs,
+  number ledger), `deployments`, `notifications`, `approvals` (outbound and My Approvals),
+  `analytics` (dashboard ids and demo RR table), `agents` (proxy to `rr-agent`)
+- `lib/maskDocument.ts` masks raw PII before a write; `lib/stageDetail.ts` validates reviewer flags
+  and snapshots; `lib/databricksAuth.ts` mints the service-principal token for the agent proxy
+
+### AI service (`rr-agent/`)
+Python FastAPI + LangGraph. `graph.py` is the state machine (ground, draft all sections, review
+loop, compaction, three approval stages); `app.py` exposes `/agents/stream|resume|chat|validate|
+summarize|checkpoints|restore`; `uc.py` searches Unity Catalog tables and checks duplicates;
+`databricks_auth.py` does OAuth M2M. Checkpoints persist to Lakebase through `DATABASE_URL`.
 
 ## Entry point & top-level structure
 
@@ -101,10 +87,8 @@ server/
   app.ts                    — Hono app: CORS/logger/health/debug, mounts all routers
   index.ts                  — local/Node entry: serves built frontend, starts on port 3001,
                               runs DB init (retried 3x) after the server is already listening
-  vercel.ts                 — Vercel entry: exports `app.fetch`; runs the same DB init once
-                              per cold start
   db/
-    client.ts               — Databricks SQL Warehouse REST client (`query()`); initSchema();
+    client.ts               — Lakebase `query()` helper; initSchema() (checks the schema exists);
                               seed*/ensure* helpers; migration helpers
     ready.ts                — `dbReady` promise / `setDbReady()`, gates routes on DB init
   middleware/auth.ts        — requireAuth/requireRole middleware; JWT sign/verify; JWTPayload

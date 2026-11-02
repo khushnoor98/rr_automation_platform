@@ -144,3 +144,14 @@ FROM (
     UNION ALL SELECT *, true AS is_seed FROM rr_analytics.bronze_seed.lb_rr_live_tracker_history
   )
 ) WHERE _rn = 1 AND _pg_change_type <> 'delete';
+
+CREATE OR REPLACE VIEW rr_analytics.silver.tops_deployment_info AS
+SELECT lower(concat(substr(hex(rr_id),1,8),'-',substr(hex(rr_id),9,4),'-',substr(hex(rr_id),13,4),'-',substr(hex(rr_id),17,4),'-',substr(hex(rr_id),21,12))) AS rr_id, cr_number, cr_executor, cr_presentation_date, planned_deployment, is_seed
+FROM (
+  SELECT *, row_number() OVER (PARTITION BY rr_id
+    ORDER BY _pg_lsn DESC, CASE WHEN _pg_change_type = 'update_preimage' THEN 0 ELSE 1 END DESC) AS _rn
+  FROM (
+    SELECT *, false AS is_seed FROM rr_analytics.bronze.lb_tops_deployment_info_history
+    UNION ALL SELECT *, true AS is_seed FROM rr_analytics.bronze_seed.lb_tops_deployment_info_history
+  )
+) WHERE _rn = 1 AND _pg_change_type <> 'delete';

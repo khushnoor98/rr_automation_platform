@@ -62,10 +62,12 @@ function memberBarBg(m: Member) {
 
 function AssigneePanel({
   rrId,
+  rrLabel,
   onAssign,
   onClose,
 }: {
   rrId: string;
+  rrLabel: string;
   onAssign: (rrId: string, member: Member) => void;
   onClose: () => void;
 }) {
@@ -102,7 +104,7 @@ function AssigneePanel({
               Ranked by current active task count
             </p>
             <p className={`text-[10px] text-neutral-600 mt-0.5 ${font}`}>
-              Assigning: <span className="text-blue-400">{rrId}</span>
+              Assigning: <span className="text-blue-400">{rrLabel}</span>
             </p>
           </div>
           <button
@@ -391,6 +393,7 @@ export function RRTeamManagerPage({ onRRClick }: { onRRClick?: (id: string) => v
       {assigningId && (
         <AssigneePanel
           rrId={assigningId}
+          rrLabel={serverRRs.find((r) => r.id === assigningId)?.display_id ?? serverRRs.find((r) => r.id === assigningId)?.title ?? "this RR"}
           onAssign={handleAssign}
           onClose={() => setAssigningId(null)}
         />

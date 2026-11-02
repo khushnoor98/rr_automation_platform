@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useRRs } from "../../../hooks/useRRs";
+import { useDemoRRs, type DemoRR } from "../../../hooks/useDashboards";
+import { AnalyticsDashboards } from "../shared/AnalyticsDashboards";
 import {
   IbmSecurity,
   CheckmarkFilled,
@@ -21,7 +23,7 @@ import { font, fontSemi } from "../../styles/tokens";
 type PrivacyStatus  = "Pending Review" | "Approved" | "Rejected" | "Awaiting Privacy";
 type TOPSStatus     = "Pending Review" | "BCR Issued" | "Deployed" | "Approved" | "Awaiting";
 type DeployStatus   = "Not Started"   | "Ready"     | "Running"  | "Deployed"  | "Failed";
-type RRType         = "Normal RR"     | "Hotfix RR" | "Emergency"| "Minor RR";
+type RRType         = "Normal RR"     | "Hotfix RR" | "Emergency"| "Minor RR" | "Bug Fix RR";
 type FilterKey      = "All" | "Active" | "Completed" | "Rejected" | "Emergency" | "Pending";
 type PickerField    = "privacy" | "tops" | "deploy";
 
@@ -71,6 +73,7 @@ const deployCls: Record<DeployStatus, string> = {
 const typeCls: Record<RRType, string> = {
   "Normal RR": "bg-blue-900/30 text-blue-400",
   "Hotfix RR": "bg-orange-900/30 text-orange-400",
+  "Bug Fix RR": "bg-orange-900/30 text-orange-400",
   "Emergency": "bg-red-600 text-white",
   "Minor RR":  "bg-purple-900/30 text-purple-400",
 };
@@ -159,12 +162,35 @@ function PickerDropdown<T extends string>({
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
+// One generated RR as an admin-table row. Each column follows the real stage status behind it.
+function demoToAdminRR(d: DemoRR): AdminRR {
+  const ps = d.privacy_status, ts = d.tops_status, live = !!d.went_live_at;
+  const privacy: PrivacyStatus =
+    ps === "approved" ? "Approved" : ps === "revise" ? "Rejected" : ps === "reviewing" ? "Pending Review" : "Awaiting Privacy";
+  const tops: TOPSStatus =
+    live ? "Deployed" : ts === "approved" ? "Approved" : ts === "reviewing" || ts === "revise" ? "Pending Review" : "Awaiting";
+  const deploy: DeployStatus =
+    live ? "Deployed" : d.rr_state === "rejected" && privacy !== "Rejected" ? "Failed" : ts === "approved" ? "Ready" : "Not Started";
+  const stage = live ? 5 : ts === "approved" ? 4 : ps === "approved" ? 3 : d.rr_team_status === "approved" ? 2 : 1;
+  return {
+    id: d.display_id,
+    displayId: d.display_id,
+    title: d.title,
+    type: d.rr_type === "minor" ? "Minor RR" : d.rr_type === "bug-fix" ? "Bug Fix RR" : "Normal RR",
+    owner: d.owner_name ?? "—",
+    rrTeamMember: "",
+    submitted: d.submitted_at ? new Date(d.submitted_at.replace(" ", "T")).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—",
+    privacy, tops, deploy, stage,
+  };
+}
+
 export function SuperAdminPage() {
   const { data: serverRRs = [] } = useRRs();
+  const { data: demoRRs, isError: demoFailed } = useDemoRRs();
   const [overrides, setOverrides] = useState<Record<string, Partial<AdminRR>>>({});
   const [modified, setModified] = useState<Set<string>>(new Set());
 
-  const rrs: AdminRR[] = serverRRs.map((rr) => ({
+  const rrs: AdminRR[] = (demoRRs ? demoRRs.map((d) => ({ ...demoToAdminRR(d), ...overrides[d.display_id] })) : serverRRs.map((rr) => ({
     id: rr.id,
     displayId: rr.display_id ?? rr.id,
     title: rr.title,
@@ -177,7 +203,7 @@ export function SuperAdminPage() {
     deploy: "Not Started" as DeployStatus,
     stage: 1,
     ...overrides[rr.id],
-  }));
+  })));
   const [activeFilter, setActiveFilter] = useState<FilterKey>("All");
   const [search, setSearch] = useState("");
   const [picker, setPicker] = useState<{ rrId: string; field: PickerField } | null>(null);
@@ -263,6 +289,18 @@ export function SuperAdminPage() {
             {modifiedCount} override{modifiedCount !== 1 ? "s" : ""} applied this session
           </span>
         )}
+      </div>
+
+      <p className={`text-[11px] mb-4 ${demoRRs ? "text-green-400" : demoFailed ? "text-amber-400" : "text-neutral-500"}`}>
+        {demoRRs
+          ? `Showing the ${demoRRs.length} demo RRs behind the analytics dashboard.`
+          : demoFailed ? "Couldn't read the demo data, showing the portal's own RRs instead." : "Loading the demo data…"}
+      </p>
+
+      {/* ── Analytics dashboards ───────────────────────────────────────────── */}
+      <div className="mb-6">
+        <h2 className={`text-[11px] uppercase tracking-wide text-neutral-500 mb-2 px-0.5 ${font}`}>Analytics dashboards</h2>
+        <AnalyticsDashboards />
       </div>
 
       {/* ── Stat cards ─────────────────────────────────────────────────────── */}

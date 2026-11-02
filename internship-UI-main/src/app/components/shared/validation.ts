@@ -47,14 +47,14 @@ function evaluateField(f: FieldToValidate): ValidationCheck {
     const attached = Boolean(f.value?.trim());
     return attached
       ? { id: f.key, label: f.label, detail: "File attached.", status: "pass" }
-      : { id: f.key, label: f.label, detail: "No file uploaded yet.", status: required ? "warning" : "pass" };
+      : { id: f.key, label: f.label, detail: "No file uploaded yet.", status: required ? "warning" : "skipped" };
   }
 
   if (f.kind === "table") {
     const hasRows = Boolean(f.value?.trim());
     return hasRows
       ? { id: f.key, label: f.label, detail: "Rows present.", status: "pass" }
-      : { id: f.key, label: f.label, detail: "No rows added yet — confirm this is intentional.", status: required ? "warning" : "pass" };
+      : { id: f.key, label: f.label, detail: "No rows added yet — confirm this is intentional.", status: required ? "warning" : "skipped" };
   }
 
   const trimmed = (f.value ?? "").trim();
@@ -62,13 +62,13 @@ function evaluateField(f: FieldToValidate): ValidationCheck {
   if (f.kind === "short") {
     return trimmed
       ? { id: f.key, label: f.label, detail: "Provided.", status: "pass" }
-      : { id: f.key, label: f.label, detail: required ? "Empty — this field is required." : "Not provided.", status: required ? "warning" : "pass" };
+      : { id: f.key, label: f.label, detail: required ? "Empty — this field is required." : "Not provided.", status: required ? "warning" : "skipped" };
   }
 
   // "text" — long-form prose
   const minLength = f.minLength ?? 20;
   if (!trimmed) {
-    return { id: f.key, label: f.label, detail: required ? "This field is empty and required." : "Not provided.", status: required ? "warning" : "pass" };
+    return { id: f.key, label: f.label, detail: required ? "This field is empty and required." : "Not provided.", status: required ? "warning" : "skipped" };
   }
   if (trimmed.length < minLength) {
     return { id: f.key, label: f.label, detail: "Looks a little thin — consider adding more detail.", status: "warning" };

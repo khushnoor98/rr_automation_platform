@@ -77,10 +77,10 @@ export function useApprovalStages(rrId: string) {
 export function usePatchStage() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ rrId, stageId, status, flags }: { rrId: string; stageId: string; status: string; flags?: Record<string, string> }) =>
+    mutationFn: ({ rrId, stageId, status, flags, snapshot }: { rrId: string; stageId: string; status: string; flags?: Record<string, string>; snapshot?: Record<string, string> }) =>
       apiFetch<ServerStage>(`/rrs/${rrId}/stages/${stageId}`, {
         method: "PATCH",
-        body: JSON.stringify({ status, ...(flags !== undefined && { flags }) }),
+        body: JSON.stringify({ status, ...(flags !== undefined && { flags }), ...(snapshot !== undefined && { snapshot }) }),
       }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["stages", vars.rrId] });

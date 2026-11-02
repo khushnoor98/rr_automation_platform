@@ -7,6 +7,7 @@ import { getAppServiceToken } from "../lib/databricksAuth.ts";
 import { refreshProjection } from "../lib/projectSamples.ts";
 import { SAMPLE_FIELD_KEYS, DICT_FIELD_KEYS } from "../../shared/pii.ts";
 import { maskDocumentFields, MASKING_REPORT_KEY, type FieldMaskReport } from "../lib/maskDocument.ts";
+import { parseStageDetail } from "../lib/stageDetail.ts";
 
 const AGENT_APP_URL = (process.env.AGENT_APP_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -107,9 +108,8 @@ async function stagesForRR(rrId: string) {
     [rrId]
   );
   return rows.map((r) => {
-    let flags: Record<string, string> = {};
-    if (r.latest_detail) { try { flags = JSON.parse(r.latest_detail); } catch { /* plain-text detail, not flags */ } }
-    return { stage_id: r.stage_id, status: r.status, updated_at: r.updated_at, updated_by: r.updated_by, seq: r.seq, flags };
+    const { flags, responses, snapshot } = parseStageDetail(r.latest_detail);
+    return { stage_id: r.stage_id, status: r.status, updated_at: r.updated_at, updated_by: r.updated_by, seq: r.seq, flags, responses, snapshot };
   });
 }
 
@@ -251,9 +251,8 @@ function mapAggregatedRow(row: EnrichedRRRow) {
   }
 
   const stages = stages_raw.map((s) => {
-    let flags: Record<string, string> = {};
-    if (s.latest_detail) { try { flags = JSON.parse(s.latest_detail); } catch { /* plain-text detail, not flags */ } }
-    return { stage_id: s.stage_id, status: s.status, updated_at: s.updated_at, updated_by: s.updated_by, seq: s.seq, flags };
+    const { flags, responses, snapshot } = parseStageDetail(s.latest_detail);
+    return { stage_id: s.stage_id, status: s.status, updated_at: s.updated_at, updated_by: s.updated_by, seq: s.seq, flags, responses, snapshot };
   });
 
   return {
@@ -619,6 +618,19 @@ rrs.post("/:id/submit", async (c) => {
   return c.json(await fetchEnrichedById(id));
 });
 
+// ── GET /rrs/:id/gate ─────────────────────────────────────────────────────────
+// What is still missing before this RR can be submitted — the same check POST /:id/submit runs,
+// without submitting. Lets the assistant tell the developer exactly what to add.
+
+rrs.get("/:id/gate", async (c) => {
+  const user = c.get("user");
+  const id   = c.req.param("id");
+  const rr = (await query<RRRow>("SELECT * FROM rrs WHERE id = ?", [id]))[0];
+  if (!rr) return c.json({ error: "Not found" }, 404);
+  if (!(await canModifyRR(user, id, rr.created_by))) return c.json({ error: "Forbidden" }, 403);
+  return c.json({ submitted: !!rr.display_id, missing: rr.display_id ? [] : await releaseFormGateFailures(rr) });
+});
+
 // ── PATCH /rrs/:id — update fields ───────────────────────────────────────────
 
 rrs.patch("/:id", async (c) => {
@@ -783,7 +795,7 @@ rrs.patch("/:id/stages/:stageId", async (c) => {
   const user    = c.get("user");
   const rrId    = c.req.param("id");
   const stageId = c.req.param("stageId");
-  const body    = await c.req.json<{ status: string; flags?: Record<string, string> }>();
+  const body    = await c.req.json<{ status: string; flags?: Record<string, string>; snapshot?: Record<string, string> }>();
 
   const VALID = ["pending", "reviewing", "approved", "revise"];
   if (!VALID.includes(body.status)) return c.json({ error: `status must be one of: ${VALID.join(", ")}` }, 400);
@@ -801,7 +813,7 @@ rrs.patch("/:id/stages/:stageId", async (c) => {
   );
   await query(
     "INSERT INTO rr_stage_transitions (rr_id, stage_id, from_status, to_status, detail, actor_id) VALUES (?, ?, ?, ?, ?, ?)",
-    [rrId, stageId, stage[0].status, body.status, body.flags ? JSON.stringify(body.flags) : null, user.userId]
+    [rrId, stageId, stage[0].status, body.status, body.flags ? JSON.stringify({ ...body.flags, ...(body.snapshot ? { __snapshot: body.snapshot } : {}) }) : null, user.userId]
   );
   await recomputeCurrentState(rrId);
 
@@ -838,6 +850,45 @@ rrs.patch("/:id/stages/:stageId", async (c) => {
   }
 
   await Promise.all(notifPromises);
+
+  return c.json(await stagesForRR(rrId));
+});
+
+// ── POST /rrs/:id/resubmit ────────────────────────────────────────────────────
+// The developer's answer to a send-back: moves the stage that asked for changes from `revise`
+// back to `reviewing`, keeps the reviewer's flags and attaches the developer's per-field responses.
+
+rrs.post("/:id/resubmit", async (c) => {
+  const user = c.get("user");
+  const rrId = c.req.param("id");
+  if (["rr-team", "privacy", "tops"].includes(user.role)) return c.json({ error: "Reviewers cannot resubmit" }, 403);
+
+  const rr = (await query<{ created_by: string }>("SELECT created_by FROM rrs WHERE id = ?", [rrId]))[0];
+  if (!rr) return c.json({ error: "Not found" }, 404);
+  if (!(await canModifyRR(user, rrId, rr.created_by))) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json<{ responses?: Record<string, unknown> }>().catch(() => ({} as { responses?: Record<string, unknown> }));
+  const responses: Record<string, string> = {};
+  for (const [k, v] of Object.entries(body.responses ?? {})) {
+    if (typeof v === "string" && v.trim()) responses[k] = v.trim().slice(0, 2000);
+  }
+
+  const revise = (await stagesForRR(rrId)).find((s) => s.status === "revise");
+  if (!revise) return c.json({ error: "Nothing to resubmit: no stage has asked for changes" }, 400);
+
+  await query(
+    "UPDATE rr_approval_stages SET status = 'reviewing', updated_at = now(), updated_by = ? WHERE rr_id = ? AND stage_id = ?",
+    [user.userId, rrId, revise.stage_id]
+  );
+  await query(
+    "INSERT INTO rr_stage_transitions (rr_id, stage_id, from_status, to_status, detail, actor_id) VALUES (?, ?, 'revise', 'reviewing', ?, ?)",
+    [rrId, revise.stage_id, JSON.stringify({ __resubmit: { flags: revise.flags, responses, snapshot: revise.snapshot } }), user.userId]
+  );
+  await recomputeCurrentState(rrId);
+
+  const label = (await query<{ display_id: string | null }>("SELECT display_id FROM rrs WHERE id = ?", [rrId]))[0]?.display_id ?? rrId;
+  const stageName = ({ "rr-team": "RR Team", privacy: "Privacy", tops: "TOPs" } as Record<string, string>)[revise.stage_id] ?? revise.stage_id;
+  await createNotif({ type: "assignment", targetRole: revise.stage_id, title: `${label} resubmitted for ${stageName} review`, description: "The developer has answered your comments. Compare the changes and decide.", rrId });
 
   return c.json(await stagesForRR(rrId));
 });
