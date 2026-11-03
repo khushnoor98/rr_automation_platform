@@ -37,9 +37,7 @@ Written 2026-11-02 at the end of the internship. Read the root `README.md` first
 
 ## Documents worth reading, in order
 
-1. `docs/ARCHITECTURE_DIAGRAM.md` and `docs/DATABRICKS_ARCHITECTURE.md`: what runs where.
-2. `docs/RR_PROCESS_MAP.md`: the business process the app models.
-3. `docs/LAKEBASE_SCHEMA.md`: the database design.
-4. `docs/SOLUTIONS_DESIGN.md`: the full solution description.
-5. `docs/LEARNINGS.md`: what was learned, including agentic AI and Databricks.
-6. `docs/archive/`: finished plans, audits and session notes. Historical; some claims in them are out of date (for example dual hosting on Vercel, which was removed).
+1. `docs/SOLUTIONS_DESIGN.md`: the full solution description, including architecture and the business process.
+2. `docs/diagrams/`: architecture, sequence, class and data-model diagrams.
+3. `db/migrations/`: the database schema.
+4. `docs/LEARNINGS.md`: what was learned, including agentic AI and Databricks.

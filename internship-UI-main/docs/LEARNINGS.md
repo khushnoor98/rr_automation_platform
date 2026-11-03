@@ -1,6 +1,6 @@
 # Learnings: Databricks and agentic AI, through building the RR Portal
 
-An internship learning document. Everything here was learned by building and operating the RR Portal, so each idea is tied to a concrete decision, a bug, or a limit in this codebase. Generic theory (agent taxonomies, ReAct, orchestration patterns, frameworks) is kept separately in [AGENTIC_AI_NOTES.md](AGENTIC_AI_NOTES.md) and is referenced where it applies.
+An internship learning document. Everything here was learned by building and operating the RR Portal, so each idea is tied to a concrete decision, a bug, or a limit in this codebase. The document is self-contained: the concepts it relies on are explained where they are first used.
 
 Contents
 
@@ -97,7 +97,7 @@ Lessons:
 - Managed storage is the default, but the change feed will not write into a catalog on it, so the catalog had to live on a bucket I owned.
 - The self-assume requirement in the IAM trust policy is easy to miss and the error does not say so.
 - Cloud accounts have their own traps: my first AWS sign-up fixed the region to Sydney and could not be changed, so I created a second account. Budget alerts are worth setting before anything else.
-- **Governance features I designed but could not finish on Free Edition:** governed tags, attribute-based access control (ABAC) policies, data classification and column masks. They are described in [UNITY_CATALOG_ENFORCEMENT.md](UNITY_CATALOG_ENFORCEMENT.md). The portal's eight roles are application roles, not Databricks identities, so Unity Catalog cannot enforce them; the portal server does.
+- **Governance features I designed but could not finish on Free Edition:** governed tags, attribute-based access control (ABAC) policies, data classification and column masks. The designs were written up but not deployed. The portal's eight roles are application roles, not Databricks identities, so Unity Catalog cannot enforce them; the portal server does.
 
 ### 2.6 SQL Warehouses and the Statement Execution API
 
@@ -142,7 +142,7 @@ I used a pay-per-token foundation model endpoint (Llama 3.3 70B) through `ChatDa
 - A **personal access token (PAT)** is a long-lived static credential tied to a person. It was the first thing the project used and the main security finding of a later audit.
 - **OAuth M2M** (service principal with client id and secret, exchanging them for a short-lived access token) is the replacement. `rr-agent/databricks_auth.py` and `server/lib/databricksAuth.ts` mint and cache these tokens.
 - **Unified auth prefers a PAT if one is present.** Leaving `DATABRICKS_TOKEN` in the app environment silently keeps every call on the static token even when OAuth credentials exist, so the production config had to remove it entirely. Local development keeps a PAT as a fallback because the injected service principal only exists in a deployed app.
-- **The portal has its own login** (JWT per demo role). True per-user identity forwarding to Model Serving or Unity Catalog needs the user to sign in through Databricks SSO, which the Free Edition workspace does not offer. That is a platform limit, not missing code, and it is written up in [AI_PLATFORM_MIGRATION.md](AI_PLATFORM_MIGRATION.md).
+- **The portal has its own login** (JWT per demo role). True per-user identity forwarding to Model Serving or Unity Catalog needs the user to sign in through Databricks SSO, which the Free Edition workspace does not offer. That is a platform limit, not missing code.
 
 ### 2.11 Asset Bundles and CI/CD
 
@@ -154,13 +154,13 @@ Useful for learning, with limits that shaped the design: no SSO or SCIM (so no p
 
 ### 2.13 Designed but not built
 
-AI Gateway (rate limits, guardrails, usage tracking on the endpoint), Vector Search for semantic search over approved RR summaries (the write side exists: summaries are queued after the creator signs off; the index and sync job do not), Genie for natural-language questions over Gold, Lakeflow Jobs for orchestration, and ABAC policies. Each is described in the migration docs with what it would take.
+AI Gateway (rate limits, guardrails, usage tracking on the endpoint), Vector Search for semantic search over approved RR summaries (the write side exists: summaries are queued after the creator signs off; the index and sync job do not), Genie for natural-language questions over Gold, Lakeflow Jobs for orchestration, and ABAC policies. Each was scoped, with what it would take, but none was built.
 
 ---
 
 ## 3. Agentic AI: concepts and how they showed up in `rr-agent`
 
-The background concepts (what an agent is, ReAct, tool calling, memory, RAG, context engineering, orchestration patterns, multi-agent structures, MCP/A2A) are in [AGENTIC_AI_NOTES.md](AGENTIC_AI_NOTES.md). This section is how those ideas turned into running code.
+An agent is a program in which a language model chooses or shapes the next step, usually by calling tools and reading the results; the surrounding code supplies memory, rules and limits. This section describes how those ideas turned into running code in the RR assistant.
 
 ### 3.1 Agent versus workflow
 
@@ -188,7 +188,7 @@ Short-term memory in LangGraph is the **checkpoint**: a snapshot of state after 
 
 Things that only surfaced by running it for real:
 
-- **Version conflict.** The latest `langgraph-checkpoint-postgres` requires a newer `langgraph-checkpoint` than the pinned `langgraph` allows, so the checkpointer is pinned to the 2.x line (the pin and the reason are in `requirements.txt`).
+- **Version conflict.** The latest `langgraph-checkpoint-postgres` requires a newer `langgraph-checkpoint` than the pinned `langgraph` allows, so the checkpointer is pinned to the 2.x line (the pin is documented with its reason in the dependency file).
 - **Pool settings matter.** The saver needs `autocommit=True` (one setup migration uses `CREATE INDEX CONCURRENTLY`, illegal inside a transaction), `row_factory=dict_row` and `prepare_threshold=0`.
 - **Database grants.** The role needed `CREATE` and `USAGE` on a schema to create its checkpoint tables.
 - **Windows event loop.** psycopg needs a selector event loop; `uvicorn app:app` forces a Proactor loop on Windows regardless of policy, so the agent is started with `python app.py`, which passes the right loop to `uvicorn.run`.
@@ -235,7 +235,7 @@ Drafting and validation are suggestions a person can reject. Approving a release
 
 ## 4. Engineering lessons that were not about Databricks or AI
 
-- **Documentation drifts faster than code.** Several documents confidently described a second hosting target and a persistence layer that no longer existed. A review pass that labelled every claim as verified or not (kept in `archive/FINAL_REVIEW.md`) found false claims in the team's own docs. Write what you verified, say how, and date it.
+- **Documentation drifts faster than code.** Several documents confidently described a second hosting target and a persistence layer that no longer existed. A review pass that labelled every claim as verified or not found false claims in the team's own docs. Write what you verified, say how, and date it.
 - **"It compiles" is not "it works".** The worst bugs (agent state loss on restart, the Windows loop, the PAT overriding OAuth) only appeared when the real thing was run end to end.
 - **Put the invariant where it cannot be forgotten.** RLS for reads, a database constraint for roles, a deterministic validator for AI output: each replaced "every developer remembers to check".
 - **Time zones and dates.** Postgres `DATE` columns were returned by the driver as JavaScript `Date` objects, shifting calendar days in any timezone ahead of UTC and breaking `<input type="date">`. Returning the raw `YYYY-MM-DD` string fixed it.
@@ -260,7 +260,7 @@ Drafting and validation are suggestions a person can reject. Approving a release
 | Used `COUNT_IF` and `MEDIAN` in widgets | Learn the target tool's real expression limits early |
 | Planned SSO and identity forwarding | Check platform limits before designing around a feature |
 | Merged and deployed from a laptop before review | Fast, but the live app and `main` diverged; keep them in step |
-| Large documents written before the code settled | Prefer short documents that link to code |
+| Large documents written before the code settled | Prefer short documents close to the code, written after the design settles |
 
 ---
 
